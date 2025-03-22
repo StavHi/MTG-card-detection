@@ -28,6 +28,11 @@ async def index(image_file: UploadFile ):
     return Response(content=image_bytes, media_type="image/png")
 
 
+@app.get("/check")
+async def check():
+    return {"message": "All is okay"}
+
+
 if __name__ == "__main__":
    uvicorn.run(app)
    print("Check")
