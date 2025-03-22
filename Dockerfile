@@ -7,9 +7,12 @@ WORKDIR /
 COPY requirements.txt .
 
 # Install the dependencies
+RUN sudo apt update
+RUN sudo dpkg --add-architecture i386
+RUN sudo apt-get update 
+RUN sudo apt-get install libgl1-mesa-glx:i386
+RUN sudo apt-get install -y libglib2.0-0
 RUN pip install --no-cache-dir --upgrade -r requirements.txt
-RUN apt-get install -y libgl1-mesa-dev
-RUN apt-get install -y libglib2.0-0
 
 # Copy the rest of the application code into the container
 COPY . .
