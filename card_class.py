@@ -153,9 +153,9 @@ class CardImage:
             plt.show()
         return padded_im, mask_padded_im
 
-    def __blurr(self, padded_im: torch.Tensor) -> torch.Tensor:
+    def __blur(self, padded_im: torch.Tensor) -> torch.Tensor:
         kernel = [1, 2, 3, 4, 5]
-        weights = (80, 120, 60, 50, 40)
+        weights = (200, 120, 60, 50, 40)
         random_sigma = random.choices(kernel, weights, k=1)
         blurred_im = TF.gaussian_blur(padded_im, 11, random_sigma)
         if self.debug:
@@ -188,7 +188,7 @@ class CardImage:
                                                     mask_perspective_im)
         padded_im, mask_padded_im = self.__add_padding(rotated_im,
                                                        mask_rotated_im)
-        blurred_im = self.__blurr(padded_im)
+        blurred_im = self.__blur(padded_im)
         transparent_card = self.__make_transparent_background(blurred_im,
                                                               mask_padded_im)
         pil_im = self.__transform_to_pil(transparent_card)
