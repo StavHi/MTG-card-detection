@@ -13,15 +13,15 @@ class CardImage:
     def __init__(self, path: Path,
                  background_height: int = 1080,
                  background_width: int = 1920,
-                 min: float = 0.75,
-                 max: float = 1.25,
+                 min_factor_resize: float = 0.75,
+                 max_factor_resize: float = 1.25,
                  debug: bool = False):
         self.path: Path = path
         self.debug: bool = debug
         self.background_height: int = background_height
         self.background_width: int = background_width
-        self.min: float = min
-        self.max: float = max
+        self.min_factor_resize: float = min_factor_resize
+        self.max_factor_resize: float = max_factor_resize
 
 
     def __load(self) -> Tuple[Image, Image]:
@@ -40,12 +40,24 @@ class CardImage:
             plt.show()
         return tensor_im, mask_tensor_im
     
+    def __one(self, tensor_im: Image, mask_tensor_im: Image) -> \
+            Tuple[torch.Tensor, torch.Tensor]:
+        resize_transformation = Resize([self.background_height, int(self.background_height / tensor_im.shape[1] * tensor_im.shape[2])])
+        resized_im = resize_transformation(tensor_im)
+        mask_resized_im = resize_transformation(mask_tensor_im)
+        if self.debug: 
+            plt.imshow(resized_im.permute(1, 2, 0))
+            plt.show()
+            plt.imshow(mask_resized_im.permute(1, 2, 0))
+            plt.show()
+        return resized_im, mask_resized_im
+    
     def __resize(self, tensor_im: torch.Tensor, 
                  mask_tensor_im: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         if random.choice([True, False]):
-            factor = random.uniform(1, self.max)
+            factor = random.uniform(1, self.max_factor_resize)
         else: 
-            factor = random.uniform(self.min, 1)
+            factor = random.uniform(self.min_factor_resize, 1)
         resize_transformation = Resize([int((tensor_im.shape[1] * factor) / 2),
                                         int((tensor_im.shape[2] * factor) / 2)])
         resized_im = resize_transformation(tensor_im)
@@ -130,6 +142,7 @@ class CardImage:
     def run(self) -> Image:
         im, mask_im = self.__load()
         tensor_im, mask_tensor_im = self.__transform_to_tensor(im, mask_im)
+        # resized_im, mask_resized_im = self.__one(tensor_im, mask_tensor_im)
         resized_im, mask_resized_im = self.__resize(tensor_im, mask_tensor_im)
         perspective_im, mask_perspective_im = self.__change_perspective(
             resized_im, mask_resized_im)
