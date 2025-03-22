@@ -12,6 +12,10 @@ COPY requirements.txt .
 # RUN sudo apt-get update 
 # RUN sudo apt-get install libgl1-mesa-glx:i386
 # RUN sudo apt-get install -y libglib2.0-0
+RUN apt update
+# Dependency for opencv-python (cv2). `import cv2` raises ImportError: libGL.so.1: cannot open shared object file: No such file or directory
+# Solution from https://askubuntu.com/a/1015744
+RUN apt install -y libgl1-mesa-glx
 RUN pip install --no-cache-dir --upgrade -r requirements.txt
 
 # Copy the rest of the application code into the container
