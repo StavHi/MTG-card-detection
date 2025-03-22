@@ -27,7 +27,7 @@ def create_images(path: Path, num_of_images: int):
         try:
             image, labels = ImageGenerator().generate()
             image.convert("RGB").save(path/"images"/f"image_{idx}.png")
-            (path/"images"/f"image_{idx}.txt").write_text(labels)
+            (path/"labels"/f"image_{idx}.txt").write_text(labels)
         except:
             logger.info("Couldn't generate image")
 
