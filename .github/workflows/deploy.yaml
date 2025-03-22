@@ -1,0 +1,45 @@
+name: Build and Deploy Flask API
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Log in to AZURE and ACR
+      run: |
+        az login --service-principal \
+                 --username ${{ secrets.SP_APP_ID }} \
+                 --password ${{ secrets.SP_PASSWORD }} \
+                 --tenant ${{ secrets.SP_TENANT }}
+        az account set --subscription ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        az acr login --name ${{ secrets.AZURE_REGISTRY_NAME }}
+
+    - name: Build and Push Docker image
+      run: |
+        docker build . --tag ${{ secrets.AZURE_REGISTRY_NAME }}.azurecr.io/mtg-card-detection:latest
+        docker push ${{ secrets.AZURE_REGISTRY_NAME }}.azurecr.io/mtg-card-detection:latest
+
+    - name: Deploy to Azure App Service
+      run: |
+        az webapp config container set \
+          --name mtg-card-detection \
+          --resource-group Stav \
+          --container-image-name ${{ secrets.AZURE_REGISTRY_NAME }}.azurecr.io/mtg-card-detection:latest \
+          --container-registry-url https://${{ secrets.AZURE_REGISTRY_NAME }}.azurecr.io \
+          --container-registry-user ${{ secrets.ACR_USERNAME }} \
+          --container-registry-password ${{ secrets.ACR_PASSWORD }}
+        az webapp restart --name mtg-card-detection --resource-group Stav
