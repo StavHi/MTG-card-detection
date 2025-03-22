@@ -6,6 +6,8 @@ from PIL import Image
 import numpy as np
 import requests
 from typing import List, Tuple
+# To install, use: pip install git+https://github.com/StavHi/imgaug
+from imgaug import augmenters as iaa
 
 from card_class import CardImage
 # Function to fetch and download a random background from Lorem Picsum
@@ -34,6 +36,25 @@ def download_random_background() -> Image:
     return img
 
 
+def get_augmentation_pipeline():
+    # Taken from https://github.com/hj3yoo/mtg_card_detector
+    # Adds lightining and shadowing to the image for better detection
+    seq = []
+    aug_funcs = [
+        iaa.Multiply((0.5, 1.2)),  # darken / brighten the whole image
+        iaa.BlendAlphaSimplexNoise(foreground=iaa.Add(64),
+                                   per_channel=0.1,
+                                   size_px_max=[50, 60],  # Larger noise for a shadow effect
+                                   upscale_method="cubic"),
+        iaa.AdditiveGaussianNoise(scale=random.uniform(0, 0.05) * 255, per_channel=0.1),  # Noises
+        iaa.Dropout(p=[0, 0.05], per_channel=0.1)
+        ]
+    for aug_func in aug_funcs:
+        if random.choice([True, False]):
+            seq.append(aug_func)
+    return iaa.Sequential(seq)
+
+
 class ImageGenerator:
     def __init__(self):
         self.num_of_cards: int = random.randint(1, 10)
@@ -41,11 +62,15 @@ class ImageGenerator:
         self.list_of_cards_paths: List[Path] = random.choices(list(Path("card_images").glob("*")), k=self.num_of_cards)
         self.list_of_cards: List[Tuple[Image, str]] = []
 
+    # Define the transformation pipeline using torchvision
     def generate(self) -> Tuple[Image, str]:
         self.list_of_cards = [CardImage(card).run() for card in self.list_of_cards_paths]
         for card, _ in self.list_of_cards:
             self.background.paste(card, (0, 0), card)
         lables = '\n'.join([card[1] for card in self.list_of_cards])
+        agumentation_pipeline = get_augmentation_pipeline()
+        background = agumentation_pipeline.augment_image(np.array(self.background))
+        self.background = Image.fromarray(background)
         return self.background, lables
 
 if __name__ == "__main__":
