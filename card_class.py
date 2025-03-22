@@ -1,5 +1,7 @@
 from PIL import Image
 from pathlib import Path
+
+import numpy as np
 import torch
 import torchvision.transforms as transforms
 import matplotlib.pyplot as plt
@@ -7,7 +9,43 @@ import torchvision.transforms.functional as TF
 import random
 from torchvision.transforms import RandomPerspective, Resize
 from typing import Tuple
+import cv2
 
+
+def convert_segmentation_to_yolo_format(mask: torch.Tensor, class_id: int = 0) -> str:
+    """
+    Convert segmentation mask to YOLO format for segmentation task.
+
+    Args:
+    - image_width (int): Width of the image.
+    - image_height (int): Height of the image.
+    - mask (numpy array): Binary mask where the object is 1 and background is 0.
+    - class_id (int): Class ID of the object.
+
+    Returns:
+    - yolo_format (str): YOLO formatted string with class ID and polygon points.
+    """
+    image_width = mask.shape[1]
+    image_height = mask.shape[0]
+    # Find contours (polygonal boundaries of the object in the mask)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL,
+                                   cv2.CHAIN_APPROX_SIMPLE)
+
+    # Get the box points (vertices of the rectangle)
+    contours = [np.array(cv2.convexHull(contour))
+    for contour in contours]
+
+    for contour in contours:
+        # Flatten the contour points into a single list
+        contour_points = contour.flatten()
+
+        # Normalize the points with respect to image dimensions
+        contour_points_normalized = [
+            (point[0] / image_width, point[1] / image_height)  # Normalize x, y
+            for point in zip(contour_points[::2], contour_points[1::2])
+        ]
+
+    return f"{class_id} " + " ".join([f"{x} {y}" for x, y in contour_points_normalized])
 
 class CardImage:
     def __init__(self, path: Path,
@@ -139,7 +177,7 @@ class CardImage:
         transparent_card = ((mask_padded_im_clone / 255) * blurred_im).byte()
         return transparent_card
 
-    def run(self) -> Image:
+    def run(self) -> Tuple[Image, str]:
         im, mask_im = self.__load()
         tensor_im, mask_tensor_im = self.__transform_to_tensor(im, mask_im)
         # resized_im, mask_resized_im = self.__one(tensor_im, mask_tensor_im)
@@ -154,9 +192,11 @@ class CardImage:
         transparent_card = self.__make_transparent_background(blurred_im,
                                                               mask_padded_im)
         pil_im = self.__transform_to_pil(transparent_card)
-        return pil_im
+        mask_grayscale = mask_padded_im[-1, :, :].numpy()
+        return pil_im, convert_segmentation_to_yolo_format(mask_grayscale)
 
 
 if __name__ == "__main__":
     card = random.choice(list(Path("card_images").glob("*")))
-    first_card = CardImage(card, debug=True).run()
+    first_card, yolo_str = CardImage(card, debug=True).run()
+    print(yolo_str)
