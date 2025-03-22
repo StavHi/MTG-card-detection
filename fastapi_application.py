@@ -30,3 +30,4 @@ async def index(image_file: UploadFile ):
 
 if __name__ == "__main__":
    uvicorn.run(app)
+   print("Check")
