@@ -19,7 +19,8 @@ RUN apt install -y libgl1-mesa-glx
 RUN pip install --no-cache-dir --upgrade -r requirements.txt
 
 # Copy the rest of the application code into the container
-COPY . .
+COPY *.py .
+COPY mtg_cards_detect_weights.pt .
 
 # Expose the port that the app will run on
 EXPOSE 3100
