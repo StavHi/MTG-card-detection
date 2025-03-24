@@ -13,7 +13,7 @@ fsspec==2024.6.1
 h11==0.14.0
 idna==3.10
 imageio==2.37.0
-imgaug @ git+https://github.com/StavHi/imgaug@d1ce757e347bc918413e16232338aa8d753a1bcd
+#imgaug @ git+https://github.com/StavHi/imgaug@d1ce757e347bc918413e16232338aa8d753a1bcd
 Jinja2==3.1.4
 kiwisolver==1.4.8
 lazy_loader==0.4

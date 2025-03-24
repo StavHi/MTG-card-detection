@@ -10,7 +10,7 @@ app = FastAPI()
 
 
 @app.get("/predict-image")
-async def index(image_file: UploadFile ):
+async def index(image_file: UploadFile):
     try:
         contents = image_file.file.read()
         with open(image_file.filename, 'wb') as f:
