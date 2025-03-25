@@ -49,9 +49,9 @@ def find_card_details(list_of_cards: List[Image]) -> str:
     api_link = "/".join(card_details_gemini["link_scryfall"].replace("https://", "https://api.").split("/")[:6]) + "?format=json"
     if "/cards/" not in api_link:
         api_link = api_link.replace("card", "cards")
-    scrython_card = requests.get(api_link)
-    scrython_card = json.loads(scrython_card.text)
-    return scrython_card
+    scryfall_card = requests.get(api_link)
+    scryfall_card = json.loads(scryfall_card.text)
+    return scryfall_card
 
 
 def get_cards(prediction: Results):
@@ -84,9 +84,8 @@ def get_cards(prediction: Results):
         #     plt.imshow(x.permute(1, 2, 0)); plt.show()
         # break
         all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
-        card_details = find_card_details(all_cards_pil)
-        print(card_details)
-        print(scrython_card["scryfall_uri"])
+        scryfall_card_data = find_card_details(all_cards_pil)
+        print(scryfall_card_data["scryfall_uri"])
     return final_card
 
 
