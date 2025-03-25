@@ -46,6 +46,12 @@ def find_card_details(list_of_cards: List[Image]) -> str:
         }
     )
     card_details_gemini = json.loads(response.text)
+    api_link = "/".join(card_details_gemini["link_scryfall"].replace("https://", "https://api.").split("/")[:6]) + "?format=json"
+    if "/cards/" not in api_link:
+        api_link = api_link.replace("card", "cards")
+    scrython_card = requests.get(api_link)
+    scrython_card = json.loads(scrython_card.text)
+    return scrython_card
 
 
 def get_cards(prediction: Results):
