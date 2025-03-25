@@ -1,4 +1,7 @@
+import json
 from pathlib import Path
+from typing import List
+import requests
 from matplotlib import pyplot as plt
 import numpy as np
 from ultralytics import YOLO
@@ -8,8 +11,16 @@ from shapely.geometry import box
 import torchvision.transforms.functional as TF
 from ultralytics.engine.results import Results
 import torch
+from google import genai
+from pydantic import BaseModel
 
 WEIGHTS_PATH = "mtg_cards_detect_weights.pt"
+
+
+class ImagePrediction(BaseModel):
+    mtg_card_name: str
+    probability: float
+    link_scryfall: str
 
 
 def predict(image_path: Path) -> Image:
@@ -19,6 +30,22 @@ def predict(image_path: Path) -> Image:
     prediction_image = prediction.plot()
     prediction_pil = Image.fromarray(prediction_image)
     return prediction_pil
+
+
+def find_card_details(list_of_cards: List[Image]) -> str:
+    pass
+    path = Path("api_keys.json")
+    key = json.loads(path.read_text()).get("GOOGLE_API")
+    client = genai.Client(api_key=key)
+    response = client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=["These are the same card with diferent orientation, what is the MTG card name, also add the link to scryfall site for this card make sure the link is to the correct art", list_of_cards[0]],
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": ImagePrediction
+        }
+    )
+    card_details_gemini = json.loads(response.text)
 
 
 def get_cards(prediction: Results):
@@ -50,8 +77,10 @@ def get_cards(prediction: Results):
         # for x in all_cards_rotated:
         #     plt.imshow(x.permute(1, 2, 0)); plt.show()
         # break
-
-    print(final_card)
+        all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
+        card_details = find_card_details(all_cards_pil)
+        print(card_details)
+        print(scrython_card["scryfall_uri"])
     return final_card
 
 
