@@ -30,13 +30,26 @@ class ImageMatch(BaseModel):
     probability: float
 
 
-def predict(image_path: Path) -> Image.Image:
+def get_predicted_image(image_path: Path) -> Image.Image:
+    """
+    Uses YOLO to predict an image and return the image
+    with YOLO's masks and bounding box.
+    """
     model = YOLO(WEIGHTS_PATH)
     prediction = model.predict(image_path)[0]
-    get_cards(prediction)
     prediction_image = prediction.plot()
     prediction_pil = Image.fromarray(prediction_image)
     return prediction_pil
+
+
+def predict(image_path: Path) -> Dict:
+    """
+    Uses YOLO to predict an image and return image's
+    cards infomation.
+    """
+    model = YOLO(WEIGHTS_PATH)
+    prediction = model.predict(image_path)[0]
+    return get_cards(prediction)
 
 
 def get_card_from_all_options(client: genai.Client, scryfall_cards: Dict,
