@@ -37,6 +37,8 @@ def convert_segmentation_to_yolo_format(mask: torch.Tensor,
     # Get the box points (vertices of the rectangle)
     contours = [np.array(cv2.convexHull(contour))
                 for contour in contours]
+    
+    contour_points_normalized = []
 
     for contour in contours:
         # Flatten the contour points into a single list

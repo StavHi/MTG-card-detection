@@ -12,6 +12,32 @@ permissions:
 
 
 jobs:
+
+  # This job will run the tests and must pass before deployment
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+      # Check out the code from the repository
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      # Set up Python environment
+      - name: Set up Python
+        uses: actions/setup-python@v2
+        with:
+          python-version: '3.13'
+
+      # Install dependencies
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      # Run the unit tests
+      - name: Run unit tests
+        run: |
+          python -m unittest discover -s unit_tests
+
   build-and-deploy:
     runs-on: ubuntu-20.04
 
