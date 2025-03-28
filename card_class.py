@@ -12,6 +12,8 @@ from typing import Tuple
 import cv2
 
 
+DEBUG = False
+
 def convert_segmentation_to_yolo_format(mask: torch.Tensor,
                                         class_id: int = 0) -> str:
     """
@@ -62,7 +64,7 @@ class CardImage:
                  max_factor_resize: float = 1.25,
                  debug: bool = False):
         self.path: Path = path
-        self.debug: bool = debug
+        self.debug: bool = debug and DEBUG
         self.background_height: int = background_height
         self.background_width: int = background_width
         self.min_factor_resize: float = min_factor_resize
