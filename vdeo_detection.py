@@ -1,7 +1,7 @@
+from io import BytesIO
 import json
 from pathlib import Path
-import time
-from typing import List, NamedTuple, Tuple
+from typing import Dict, List, NamedTuple, Tuple
 import cv2
 import requests
 from matplotlib import pyplot as plt
@@ -18,6 +18,7 @@ from pydantic import BaseModel
 import itertools
 
 WEIGHTS_PATH = "mtg_cards_detect_weights.pt"
+API_SCRYFALL = "https://api.scryfall.com/cards"
 
 
 class FrameData(NamedTuple):
@@ -30,7 +31,11 @@ class FrameData(NamedTuple):
 class ImagePrediction(BaseModel):
     mtg_card_name: str
     probability: float
-    link_scryfall: str
+
+
+class ImageMatch(BaseModel):
+    idx: int
+    probability: float
 
 
 class MaskData(NamedTuple):
@@ -76,20 +81,45 @@ def predict_video(video_path: Path) -> Image:
         prediction_data = PredictionData(MaskData([frame_data.frame.masks.xy[frame_data.mask_index]]),
                                           cv2.cvtColor(frame_data.frame.orig_img, cv2.COLOR_BGR2RGB))
         get_cards(prediction_data)
-        pass
-    prediction_image = video_prediction.plot()
-    prediction_pil = Image.fromarray(prediction_image)
-    return prediction_pil
+
+def get_card_from_all_options(client: genai.Client, scryfall_cards: Dict,
+                              list_of_cards: List[Image.Image]):
+    if len(scryfall_cards["data"]) > 1:
+        print("Chosen more the one card, trying to filter based on gemini.")
+        scryfall_images = [
+            Image.open(BytesIO(requests.get(card["image_uris"]
+                                            ["normal"]).content))
+            for card in scryfall_cards["data"] if "image_uris" in card]
+        scryfall_cards = [card for card in scryfall_cards["data"] if
+                          "image_uris" in card]
+        response = client.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=[
+                *list_of_cards,
+                "These are the same card with diferent orientation, \n"
+                "What is the best match in the following pictures?, "
+                "provide me an idx related to the list I sent you",
+                *scryfall_images],
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": ImageMatch
+            })
+        card_best_match_gemini = json.loads(response.text)
+        chosen_idx = card_best_match_gemini["idx"]
+    else:
+        chosen_idx = 0
+        scryfall_cards = scryfall_cards["data"]
+    return scryfall_cards[chosen_idx]
 
 
-def find_card_details(list_of_cards: List[Image]) -> str:
-    pass
+def find_card_details(list_of_cards: List[Image.Image]) -> str:
     path = Path("api_keys.json")
     key = json.loads(path.read_text()).get("GOOGLE_API")
     client = genai.Client(api_key=key)
     response = client.models.generate_content(
         model="gemini-2.0-flash",
-        contents=["These are the same card with diferent orientation, what is the MTG card name, also add the link to scryfall site for this card make sure the link is to the correct art", *list_of_cards],
+        contents=["These are the same card with diferent orientation, "
+                  "what is the MTG card name", *list_of_cards],
         config={
             "response_mime_type": "application/json",
             "response_schema": ImagePrediction
@@ -97,11 +127,13 @@ def find_card_details(list_of_cards: List[Image]) -> str:
     )
     card_details_gemini = json.loads(response.text)
     print(card_details_gemini)
-    api_link = "/".join(card_details_gemini["link_scryfall"].replace("https://", "https://api.").split("/")[:6]) + "?format=json"
-    if "/cards/" not in api_link:
-        api_link = api_link.replace("card", "cards")
-    scryfall_card = requests.get(api_link)
-    scryfall_card = json.loads(scryfall_card.text)
+    card_name = card_details_gemini['mtg_card_name'].replace(
+        ",", " ").replace("-", " ")
+    api_link = f"{API_SCRYFALL}/search?q={card_name}&unique=prints"
+    scryfall_cards = requests.get(api_link)
+    scryfall_cards = json.loads(scryfall_cards.text)
+    scryfall_card = get_card_from_all_options(client, scryfall_cards,
+                                              list_of_cards)
     return scryfall_card
 
 
