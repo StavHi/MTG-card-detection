@@ -13,17 +13,17 @@ from card_class import CardImage
 # Function to fetch and download a random background from Lorem Picsum
 
 
-def download_random_background() -> Image:
+def download_random_background() -> Image.Image:
     use_downloaded_imgs = np.random.choice([True, False], p=[0.7, 0.3])
     img = None
     if use_downloaded_imgs:
         img = random.choice(list(Path("backgrounds").rglob("*.*")))
         img = Image.open(img).convert("RGBA")
-    
     else:
-        # Lorem Picsum provides random images. You can specify image size if needed.
+        # Lorem Picsum provides random images. You can specify image size if
+        # needed.
         # For example, a random image with a 1920x1080 resolution:
-        image_url = "https://picsum.photos/1920/1080"  # Random image of 1920x1080 resolution
+        image_url = "https://picsum.photos/1920/1080"
 
         # Send a GET request to download the image
         response = requests.get(image_url)
@@ -44,9 +44,11 @@ def get_augmentation_pipeline():
         iaa.Multiply((0.5, 1.2)),  # darken / brighten the whole image
         iaa.BlendAlphaSimplexNoise(foreground=iaa.Add(64),
                                    per_channel=0.1,
-                                   size_px_max=[50, 60],  # Larger noise for a shadow effect
+                                   # Larger noise for a shadow effect
+                                   size_px_max=[50, 60],
                                    upscale_method="cubic"),
-        iaa.AdditiveGaussianNoise(scale=random.uniform(0, 0.05) * 255, per_channel=0.1),  # Noises
+        iaa.AdditiveGaussianNoise(scale=random.uniform(0, 0.05) * 255,
+                                  per_channel=0.1),  # Noises
         iaa.Dropout(p=[0, 0.05], per_channel=0.1)
         ]
     for aug_func in aug_funcs:
@@ -58,20 +60,24 @@ def get_augmentation_pipeline():
 class ImageGenerator:
     def __init__(self):
         self.num_of_cards: int = random.randint(1, 10)
-        self.background: Image = download_random_background()
-        self.list_of_cards_paths: List[Path] = random.choices(list(Path("card_images").glob("*")), k=self.num_of_cards)
-        self.list_of_cards: List[Tuple[Image, str]] = []
+        self.background: Image.Image = download_random_background()
+        self.list_of_cards_paths: List[Path] = random.choices(
+            list(Path("card_images").glob("*")), k=self.num_of_cards)
+        self.list_of_cards: List[Tuple[Image.Image, str]] = []
 
     # Define the transformation pipeline using torchvision
-    def generate(self) -> Tuple[Image, str]:
-        self.list_of_cards = [CardImage(card).run() for card in self.list_of_cards_paths]
+    def generate(self) -> Tuple[Image.Image, str]:
+        self.list_of_cards = [CardImage(card).run() for card in
+                              self.list_of_cards_paths]
         for card, _ in self.list_of_cards:
             self.background.paste(card, (0, 0), card)
         lables = '\n'.join([card[1] for card in self.list_of_cards])
         agumentation_pipeline = get_augmentation_pipeline()
-        background = agumentation_pipeline.augment_image(np.array(self.background))
+        background = agumentation_pipeline.augment_image(
+            np.array(self.background))
         self.background = Image.fromarray(background)
         return self.background, lables
+
 
 if __name__ == "__main__":
     a = ImageGenerator().generate()

@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Optional
 from ultralytics import YOLO
 
+
 def train_model(last_weights: Optional[Path] = None):
     model_weights = "yolo11n-seg.pt"
     if last_weights is not None:

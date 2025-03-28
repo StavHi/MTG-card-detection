@@ -19,8 +19,10 @@ TEST_PATH = Path("datasets/test")
 
 logger = logging.getLogger("DATASET_CREATION")
 
+
 def create_YAML_file():
     Path("dataset.yaml").write_text(YAML_FILE)
+
 
 def create_images(path: Path, num_of_images: int):
     for idx in tqdm(range(num_of_images)):
@@ -28,7 +30,7 @@ def create_images(path: Path, num_of_images: int):
             image, labels = ImageGenerator().generate()
             image.convert("RGB").save(path/"images"/f"image_{idx}.png")
             (path/"labels"/f"image_{idx}.txt").write_text(labels)
-        except:
+        except Exception:
             logger.info("Couldn't generate image")
 
 
@@ -43,7 +45,6 @@ def create_dataset(num_train_images: int = 100, num_val_images: int = 20,
                 (curr_path/sub_dir).mkdir(parents=True)
         create_images(curr_path, num_images)
 
+
 if __name__ == "__main__":
     create_dataset()
-    
-

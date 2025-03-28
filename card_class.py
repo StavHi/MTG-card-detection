@@ -12,18 +12,21 @@ from typing import Tuple
 import cv2
 
 
-def convert_segmentation_to_yolo_format(mask: torch.Tensor, class_id: int = 0) -> str:
+def convert_segmentation_to_yolo_format(mask: torch.Tensor,
+                                        class_id: int = 0) -> str:
     """
     Convert segmentation mask to YOLO format for segmentation task.
 
     Args:
     - image_width (int): Width of the image.
     - image_height (int): Height of the image.
-    - mask (numpy array): Binary mask where the object is 1 and background is 0.
+    - mask (numpy array): Binary mask where the object is 1 and background is
+                            0.
     - class_id (int): Class ID of the object.
 
     Returns:
-    - yolo_format (str): YOLO formatted string with class ID and polygon points.
+    - yolo_format (str): YOLO formatted string with class ID and polygon
+                        points.
     """
     image_width = mask.shape[1]
     image_height = mask.shape[0]
@@ -33,7 +36,7 @@ def convert_segmentation_to_yolo_format(mask: torch.Tensor, class_id: int = 0) -
 
     # Get the box points (vertices of the rectangle)
     contours = [np.array(cv2.convexHull(contour))
-    for contour in contours]
+                for contour in contours]
 
     for contour in contours:
         # Flatten the contour points into a single list
@@ -45,7 +48,9 @@ def convert_segmentation_to_yolo_format(mask: torch.Tensor, class_id: int = 0) -
             for point in zip(contour_points[::2], contour_points[1::2])
         ]
 
-    return f"{class_id} " + " ".join([f"{x} {y}" for x, y in contour_points_normalized])
+    return f"{class_id} " + " ".join([f"{x} {y}" for x, y in
+                                      contour_points_normalized])
+
 
 class CardImage:
     def __init__(self, path: Path,
@@ -61,8 +66,7 @@ class CardImage:
         self.min_factor_resize: float = min_factor_resize
         self.max_factor_resize: float = max_factor_resize
 
-
-    def __load(self) -> Tuple[Image, Image]:
+    def __load(self) -> Tuple[Image.Image, Image.Image]:
         im = Image.open(self.path)
         im = im.convert("RGBA")
         mask_im = TF.adjust_brightness(im, 0)
@@ -73,40 +77,44 @@ class CardImage:
         transform = transforms.Compose([transforms.PILToTensor()])
         tensor_im = transform(im)
         mask_tensor_im = transform(mask_im)
-        if self.debug: 
+        if self.debug:
             plt.imshow(tensor_im.permute(1, 2, 0))
             plt.show()
         return tensor_im, mask_tensor_im
-    
+
     def __one(self, tensor_im: Image, mask_tensor_im: Image) -> \
             Tuple[torch.Tensor, torch.Tensor]:
-        resize_transformation = Resize([self.background_height, int(self.background_height / tensor_im.shape[1] * tensor_im.shape[2])])
+        new_size = int(self.background_height /
+                       tensor_im.shape[1] * tensor_im.shape[2])
+        resize_transformation = Resize([self.background_height, new_size])
         resized_im = resize_transformation(tensor_im)
         mask_resized_im = resize_transformation(mask_tensor_im)
-        if self.debug: 
+        if self.debug:
             plt.imshow(resized_im.permute(1, 2, 0))
             plt.show()
             plt.imshow(mask_resized_im.permute(1, 2, 0))
             plt.show()
         return resized_im, mask_resized_im
-    
-    def __resize(self, tensor_im: torch.Tensor, 
-                 mask_tensor_im: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+
+    def __resize(self, tensor_im: torch.Tensor,
+                 mask_tensor_im: torch.Tensor) -> Tuple[torch.Tensor,
+                                                        torch.Tensor]:
         if random.choice([True, False]):
             factor = random.uniform(1, self.max_factor_resize)
-        else: 
+        else:
             factor = random.uniform(self.min_factor_resize, 1)
-        resize_transformation = Resize([int((tensor_im.shape[1] * factor) / 2),
-                                        int((tensor_im.shape[2] * factor) / 2)])
+        resize_transformation = Resize(
+            [int((tensor_im.shape[1] * factor) / 2),
+             int((tensor_im.shape[2] * factor) / 2)])
         resized_im = resize_transformation(tensor_im)
         mask_resized_im = resize_transformation(mask_tensor_im)
-        if self.debug: 
+        if self.debug:
             plt.imshow(resized_im.permute(1, 2, 0))
             plt.show()
             plt.imshow(mask_resized_im.permute(1, 2, 0))
             plt.show()
         return resized_im, mask_resized_im
-        
+
     def __change_perspective(self, resized_im: torch.Tensor,
                              mask_resized_im: torch.Tensor) -> \
             Tuple[torch.Tensor, torch.Tensor]:
@@ -117,14 +125,14 @@ class CardImage:
         perspective_im = TF.perspective(resized_im, startpoints, endpoints)
         mask_perspective_im = TF.perspective(mask_resized_im, startpoints,
                                              endpoints)
-        if self.debug: 
+        if self.debug:
             plt.imshow(perspective_im.permute(1, 2, 0))
             plt.show()
             plt.imshow(mask_perspective_im.permute(1, 2, 0))
             plt.show()
         return perspective_im, mask_perspective_im
 
-    def __rotate(self, perspective_im: torch.Tensor, 
+    def __rotate(self, perspective_im: torch.Tensor,
                  mask_perspective_im: torch.Tensor) ->\
             Tuple[torch.Tensor, torch.Tensor]:
         angle = random.randint(0, 360)
@@ -140,10 +148,12 @@ class CardImage:
     def __add_padding(self, rotated_im:  torch.Tensor,
                       mask_rotated_im:  torch.Tensor) ->\
             Tuple[torch.Tensor, torch.Tensor]:
-        random_paddding = [random.randint(0, self.background_width - rotated_im.shape[2]),
-                           random.randint(0, self.background_height - rotated_im.shape[1])]
-        random_paddding += [self.background_width - random_paddding[0] - rotated_im.shape[2], 
-                            self.background_height - random_paddding[1] - rotated_im.shape[1]]
+        random_paddding = [
+            random.randint(0, self.background_width - rotated_im.shape[2]),
+            random.randint(0, self.background_height - rotated_im.shape[1])]
+        random_paddding += [
+            self.background_width - random_paddding[0] - rotated_im.shape[2],
+            self.background_height - random_paddding[1] - rotated_im.shape[1]]
         padded_im = TF.pad(rotated_im, random_paddding)
         mask_padded_im = TF.pad(mask_rotated_im, random_paddding)
         if self.debug:
@@ -177,7 +187,7 @@ class CardImage:
         transparent_card = ((mask_padded_im_clone / 255) * blurred_im).byte()
         return transparent_card
 
-    def run(self) -> Tuple[Image, str]:
+    def run(self) -> Tuple[Image.Image, str]:
         im, mask_im = self.__load()
         tensor_im, mask_tensor_im = self.__transform_to_tensor(im, mask_im)
         # resized_im, mask_resized_im = self.__one(tensor_im, mask_tensor_im)

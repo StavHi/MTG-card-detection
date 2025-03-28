@@ -6,7 +6,7 @@ from fastapi import FastAPI, UploadFile
 from find_cards import predict
 import uvicorn
 
-from vdeo_detection import predict_video
+from video_detection import predict_video
 
 app = FastAPI()
 
@@ -28,7 +28,8 @@ async def index(image_file: UploadFile):
     image_bytes = image_bytes.getvalue()
     file_path.unlink()
     return Response(content=image_bytes, media_type="image/png")
-    
+
+
 @app.get("/predict-video")
 async def predict_video_api(video_file: UploadFile):
     # try:
@@ -49,12 +50,11 @@ async def predict_video_api(video_file: UploadFile):
     return Response(content=image_bytes, media_type="image/png")
 
 
-
 @app.get("/check")
 async def check():
     return {"message": "All is okay"}
 
 
 if __name__ == "__main__":
-   uvicorn.run(app)
-   print("Check")
+    uvicorn.run(app)
+    print("Check")
