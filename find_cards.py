@@ -120,8 +120,8 @@ def perspective_transform(prediction: Results, card_coords: List,
                           first_idx_coord: int) -> torch.Tensor:
     """
     Does "reverse" perspective transform, by coverting the coordinates of the
-    minimum rotated rectangle to coordinates that starts at (0, 0), parallel to x-axis
-    (the image will look like the camera directly looks at it)
+    minimum rotated rectangle to coordinates that starts at (0, 0), parallel
+    to x-axis (the image will look like the camera directly looks at it)
     """
     new_coords_order = card_coords[first_idx_coord:] + \
         card_coords[:first_idx_coord]

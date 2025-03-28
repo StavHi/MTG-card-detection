@@ -45,7 +45,7 @@ def postprocess_polygon(polygon: Polygon) -> Polygon:
 def process_card_frames(sharpness_scores: List[float], video_prediction: List,
                         card_id: int) -> List[FrameData]:
     """
-    Filters all the images that contain the card_id, and converts the 
+    Filters all the images that contain the card_id, and converts the
     given infromation of the frame to FrameData object.
     """
     return [FrameData(i, postprocess_polygon(Polygon(result.masks.xy[i])),
