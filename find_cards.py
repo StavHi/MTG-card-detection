@@ -1,6 +1,7 @@
+from io import BytesIO
 import json
 from pathlib import Path
-from typing import List
+from typing import Dict, List, Tuple
 import requests
 from matplotlib import pyplot as plt
 import numpy as np
@@ -15,12 +16,18 @@ from google import genai
 from pydantic import BaseModel
 
 WEIGHTS_PATH = "mtg_cards_detect_weights.pt"
+API_SCRYFALL = "https://api.scryfall.com/cards"
+DEBUG = True
 
 
 class ImagePrediction(BaseModel):
     mtg_card_name: str
     probability: float
-    link_scryfall: str
+
+
+class ImageMatch(BaseModel):
+    idx: int
+    probability: float
 
 
 def predict(image_path: Path) -> Image:
@@ -32,60 +39,109 @@ def predict(image_path: Path) -> Image:
     return prediction_pil
 
 
-def find_card_details(list_of_cards: List[Image]) -> str:
-    pass
+def get_card_from_all_options(client: genai.Client, scryfall_cards: Dict,
+                              list_of_cards: List[Image.Image]):
+    if len(scryfall_cards["data"]) > 1:
+        print("Chosen more the one card, trying to filter based on gemini.")
+        scryfall_images = [
+            Image.open(BytesIO(requests.get(card["image_uris"]
+                                            ["normal"]).content))
+            for card in scryfall_cards["data"] if "image_uris" in card]
+        scryfall_cards = [card for card in scryfall_cards["data"] if
+                          "image_uris" in card]
+        response = client.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=[
+                *list_of_cards,
+                "These are the same card with diferent orientation, \n"
+                "What is the best match in the following pictures?, "
+                "provide me an idx related to the list I sent you",
+                *scryfall_images],
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": ImageMatch
+            })
+        card_best_match_gemini = json.loads(response.text)
+        chosen_idx = card_best_match_gemini["idx"]
+    else:
+        chosen_idx = 0
+        scryfall_cards = scryfall_cards["data"]
+    return scryfall_cards[chosen_idx]
+
+
+def find_card_details(list_of_cards: List[Image.Image]) -> str:
     path = Path("api_keys.json")
     key = json.loads(path.read_text()).get("GOOGLE_API")
     client = genai.Client(api_key=key)
     response = client.models.generate_content(
         model="gemini-2.0-flash",
-        contents=["These are the same card with diferent orientation, what is the MTG card name, also add the link to scryfall site for this card make sure the link is to the correct art", list_of_cards[0]],
+        contents=["These are the same card with diferent orientation, "
+                  "what is the MTG card name", *list_of_cards],
         config={
             "response_mime_type": "application/json",
             "response_schema": ImagePrediction
         }
     )
     card_details_gemini = json.loads(response.text)
-    api_link = "/".join(card_details_gemini["link_scryfall"].replace("https://", "https://api.").split("/")[:6]) + "?format=json"
-    if "/cards/" not in api_link:
-        api_link = api_link.replace("card", "cards")
-    scryfall_card = requests.get(api_link)
-    scryfall_card = json.loads(scryfall_card.text)
+    print(card_details_gemini)
+    card_name = card_details_gemini['mtg_card_name'].replace(
+        ",", " ").replace("-", " ")
+    api_link = f"{API_SCRYFALL}/search?q={card_name}&unique=prints"
+    scryfall_cards = requests.get(api_link)
+    scryfall_cards = json.loads(scryfall_cards.text)
+    scryfall_card = get_card_from_all_options(client, scryfall_cards,
+                                              list_of_cards)
     return scryfall_card
+
+
+def perspective_transform(prediction: Results, card_coords: List,
+                          normalized_frame: Polygon,
+                          first_idx_coord: int) -> torch.Tensor:
+    new_coords_order = card_coords[first_idx_coord:] + \
+        card_coords[:first_idx_coord]
+    img = torch.tensor(prediction.orig_img, dtype=torch.float32).permute(
+            2, 0, 1).detach()
+    startpoints = torch.tensor(new_coords_order, dtype=torch.float32)
+    endpoints = torch.tensor(
+        np.array(list(normalized_frame.exterior.coords)[:4]),
+        dtype=torch.float32)
+    return TF.perspective(img, startpoints, endpoints)
+
+
+def get_all_card_images(clean_poly: Polygon,
+                        prediction: Results) -> Tuple[List, torch.Tensor]:
+    frame = clean_poly.minimum_rotated_rectangle
+    normalized_frame = box(*frame.bounds)
+    card_coords = list(frame.exterior.coords)[:4]
+    all_cards_rotated = []
+    for i in range(4):
+        final_card = perspective_transform(prediction, card_coords,
+                                           normalized_frame, i)
+        # Convert back to uint8 (0-255) if needed
+        final_card = final_card.clamp(0, 255).byte()
+        bound_points = np.array(normalized_frame.exterior.bounds).astype(
+            int)
+        card_crop_data = [bound_points[1], bound_points[0], bound_points[3] -
+                          bound_points[1], bound_points[2] - bound_points[0]]
+        cropped_card = TF.crop(final_card, *card_crop_data)
+        all_cards_rotated.append(cropped_card)
+    return all_cards_rotated, final_card
 
 
 def get_cards(prediction: Results):
     for coordinate in prediction.masks.xy:
         poly = Polygon(coordinate)
         clean_poly = poly.buffer(-20).buffer(20)
-        frame = clean_poly.minimum_rotated_rectangle
-        normalized_frame = box(*frame.bounds)
-        card_coords = list(frame.exterior.coords)[:4]
-        all_cards_rotated = []
-        for i in range(4):
-            final_card = TF.perspective(
-                torch.tensor(prediction.orig_img, 
-                             dtype=torch.float32).permute(2, 0, 1),
-                torch.tensor(card_coords[i:] + card_coords[:i],
-                             dtype=torch.float32),
-                torch.tensor(np.array(
-                    list(normalized_frame.exterior.coords)[:4]),
-                    dtype=torch.float32)
-            )
-            # Convert back to uint8 (0-255) if needed
-            final_card = final_card.clamp(0, 255).byte()
-            bound_points = np.array(normalized_frame.exterior.bounds).astype(
-                int)
-            card_crop_data = [bound_points[1], bound_points[0], bound_points[3] -
-                              bound_points[1], bound_points[2] - bound_points[0]]
-            cropped_card = TF.crop(final_card, *card_crop_data)
-            all_cards_rotated.append(cropped_card)
-        # for x in all_cards_rotated:
-        #     plt.imshow(x.permute(1, 2, 0)); plt.show()
-        # break
+        all_cards_rotated, final_card = get_all_card_images(clean_poly,
+                                                            prediction)
+        if DEBUG:
+            for x in all_cards_rotated:
+                plt.imshow(x.permute(1, 2, 0))
+                plt.show()
+                break
         all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
         scryfall_card_data = find_card_details(all_cards_pil)
-        print(scryfall_card_data["scryfall_uri"])
+        print(scryfall_card_data["scryfall_uri"], "\n\n")
     return final_card
 
 

@@ -1,0 +1,113 @@
+from pathlib import Path
+from typing import Dict, List, NamedTuple
+import cv2
+import numpy as np
+from ultralytics import YOLO
+from shapely import Polygon
+from ultralytics.engine.results import Results
+import torch
+import itertools
+
+from find_cards import WEIGHTS_PATH, get_cards
+
+
+DEBUG = True
+
+
+class FrameData(NamedTuple):
+    mask_index: int
+    mask: Polygon
+    frame: Results
+    sharpness_score: float
+
+
+class MaskData(NamedTuple):
+    xy: torch.tensor
+
+
+class PredictionData(NamedTuple):
+    masks: MaskData
+    orig_img: torch.tensor
+
+
+# Function to calculate image sharpness using the variance of the Laplacian
+def calculate_sharpness(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    laplacian_var = cv2.Laplacian(gray, cv2.CV_64F).var()
+    return laplacian_var
+
+
+def postprocess_polygon(polygon: Polygon) -> Polygon:
+    return polygon.buffer(-20).buffer(20)
+
+
+def process_card_frames(sharpness_scores: List[float], video_prediction: List,
+                        card_id: int) -> List[FrameData]:
+    return [FrameData(i, postprocess_polygon(Polygon(result.masks.xy[i])),
+                      result, sharpness_score) for sharpness_score, result in
+            zip(sharpness_scores, video_prediction) for i, curr_id
+            in enumerate(result.boxes.id.numpy()) if curr_id == card_id]
+
+
+def get_card_avg_probability(card_data: List[FrameData]) -> float:
+    return np.average([frame_data.frame.boxes.conf[frame_data.mask_index]
+                       for frame_data in card_data])
+
+
+def filter_cards_by_probability(
+        card_id_to_frame_data: Dict[int, List[FrameData]],
+        probability_threshold: float = 0.85) -> \
+            Dict[int, List[FrameData]]:
+    return {card_id: card_data for card_id, card_data in
+            card_id_to_frame_data.items() if
+            get_card_avg_probability(card_data) > probability_threshold}
+
+
+def filter_cards_by_max_area(
+        card_id_to_max_area: Dict[int, float],
+        card_id_to_frame_data_filtered: Dict[int, List[FrameData]],
+        max_area_fraction: float = 0.9) -> Dict[int, List[FrameData]]:
+    return {card_id:
+            [x for x in mask_and_frame if
+             x.mask.area > max_area_fraction * card_id_to_max_area[card_id]]
+            for card_id, mask_and_frame
+            in card_id_to_frame_data_filtered.items()}
+
+
+def get_card_id_to_frame_data(video_prediction: List) -> Dict[int, FrameData]:
+    card_ids = set(itertools.chain.from_iterable(
+        [result.boxes.id.numpy().astype(int) for result in video_prediction]))
+    sharpness_scores = [calculate_sharpness(x.orig_img) for x in
+                        video_prediction]
+    sharpness_scores = np.array(sharpness_scores) / max(sharpness_scores)
+    card_id_to_frame_data = {
+        card_id: process_card_frames(sharpness_scores, video_prediction,
+                                     card_id) for card_id in card_ids}
+    # Filter out cards by avg probablity:
+    card_id_to_frame_data_filtered = filter_cards_by_probability(
+        card_id_to_frame_data)
+    card_id_to_max_area = {
+        card_id: max(mask_and_frame, key=lambda mask_and_frame:
+                     mask_and_frame.mask.area).mask.area for card_id,
+        mask_and_frame in card_id_to_frame_data_filtered.items()}
+    card_id_to_sorted_areas_filtered = filter_cards_by_max_area(
+        card_id_to_max_area, card_id_to_frame_data_filtered)
+    # Filter blurry frames
+    return {k: max(v, key=lambda y: y.sharpness_score)
+            for k, v in card_id_to_sorted_areas_filtered.items() if len(v) > 0}
+
+
+def predict_video(video_path: Path):
+    model = YOLO(WEIGHTS_PATH)
+    video_prediction = model.track(video_path, show=True)
+    card_id_to_best_frame_data = get_card_id_to_frame_data(video_prediction)
+    for card_id, frame_data in card_id_to_best_frame_data.items():
+        # YOLO works with BGR, so changing it to RBG.
+        prediction_data = PredictionData(
+            MaskData([frame_data.frame.masks.xy[frame_data.mask_index]]),
+            cv2.cvtColor(frame_data.frame.orig_img, cv2.COLOR_BGR2RGB))
+        get_cards(prediction_data)
+
+
+if __name__ == "__main__":
+    predict_video(Path("test2.mp4"))
