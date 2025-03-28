@@ -67,6 +67,10 @@ class CardImage:
         self.max_factor_resize: float = max_factor_resize
 
     def __load(self) -> Tuple[Image.Image, Image.Image]:
+        """
+        Loads the image from self.path, also loads its matching mask.
+        Returns the image and the mask.
+        """
         im = Image.open(self.path)
         im = im.convert("RGBA")
         mask_im = TF.adjust_brightness(im, 0)
@@ -74,6 +78,9 @@ class CardImage:
 
     def __transform_to_tensor(self, im: Image, mask_im: Image) -> \
             Tuple[torch.Tensor, torch.Tensor]:
+        """
+        Converts the image and mask into Pytorch tensors.
+        """
         transform = transforms.Compose([transforms.PILToTensor()])
         tensor_im = transform(im)
         mask_tensor_im = transform(mask_im)
@@ -99,6 +106,9 @@ class CardImage:
     def __resize(self, tensor_im: torch.Tensor,
                  mask_tensor_im: torch.Tensor) -> Tuple[torch.Tensor,
                                                         torch.Tensor]:
+        """
+        Resizes the image randomly.
+        """
         if random.choice([True, False]):
             factor = random.uniform(1, self.max_factor_resize)
         else:
@@ -118,6 +128,9 @@ class CardImage:
     def __change_perspective(self, resized_im: torch.Tensor,
                              mask_resized_im: torch.Tensor) -> \
             Tuple[torch.Tensor, torch.Tensor]:
+        """
+        Change the card perspective randomly.
+        """
         height = resized_im.shape[1]
         width = resized_im.shape[2]
         startpoints, endpoints = RandomPerspective.get_params(width, height,
@@ -135,6 +148,9 @@ class CardImage:
     def __rotate(self, perspective_im: torch.Tensor,
                  mask_perspective_im: torch.Tensor) ->\
             Tuple[torch.Tensor, torch.Tensor]:
+        """
+        Rotating randomly the card.
+        """
         angle = random.randint(0, 360)
         rotated_im = TF.rotate(perspective_im, angle, expand=True)
         mask_rotated_im = TF.rotate(mask_perspective_im, angle, expand=True)
@@ -164,6 +180,9 @@ class CardImage:
         return padded_im, mask_padded_im
 
     def __blur(self, padded_im: torch.Tensor) -> torch.Tensor:
+        """
+        Doing randmly "motion blur" for better detection in videos.
+        """
         kernel = [1, 2, 3, 4, 5]
         weights = (200, 120, 60, 50, 40)
         random_sigma = random.choices(kernel, weights, k=1)
@@ -182,12 +201,18 @@ class CardImage:
     def __make_transparent_background(self, blurred_im: torch.Tensor,
                                       mask_padded_im: torch.Tensor) ->\
             torch.Tensor:
+        """
+        Make the card's background part transparent based on its matching mask.
+        """
         mask_padded_im_clone = mask_padded_im.clone()
         mask_padded_im_clone[:3, :, :] = 255
         transparent_card = ((mask_padded_im_clone / 255) * blurred_im).byte()
         return transparent_card
 
     def run(self) -> Tuple[Image.Image, str]:
+        """
+        Creates a random card for training the YOLO model.
+        """
         im, mask_im = self.__load()
         tensor_im, mask_tensor_im = self.__transform_to_tensor(im, mask_im)
         # resized_im, mask_resized_im = self.__one(tensor_im, mask_tensor_im)
