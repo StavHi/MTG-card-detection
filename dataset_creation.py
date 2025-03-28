@@ -2,9 +2,10 @@ from pathlib import Path
 import logging
 from tqdm import tqdm
 from image_generation import ImageGenerator
+import config
 
-YAML_FILE = """
-path: C:/Users/stavh/OneDrive/Desktop/S5/AI/Software-Development-Using-AI-Final-Project/datasets # dataset root dir
+YAML_FILE = f"""
+path: {config.DATASET_PATH} # dataset root dir
 train: train/images # train images (relative to 'path') 4 images
 val: val/images # val images (relative to 'path') 4 images
 test: test/images # test images (optional)
@@ -36,6 +37,9 @@ def create_images(path: Path, num_of_images: int):
 
 def create_dataset(num_train_images: int = 100, num_val_images: int = 20,
                    num_test_images: int = 20):
+    """
+    Creates dataset in YOLO format.
+    """
     create_YAML_file()
     for curr_path, num_images in [(TRAIN_PATH, num_train_images),
                                   (VAL_PATH, num_val_images),
