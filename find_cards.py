@@ -161,7 +161,7 @@ def get_all_card_images(clean_poly: Polygon,
     return all_cards_rotated, final_card
 
 
-def get_cards(prediction: Results) -> Dict:
+def get_cards(prediction: Results) -> List[Dict]:
     """
     Given a YOLO prediction of a single image,
     first preprocess all the cards, and
@@ -169,6 +169,7 @@ def get_cards(prediction: Results) -> Dict:
     of the best matching image.
     Retuns information about the image.
     """
+    cards_data = []
     for coordinate in prediction.masks.xy:
         poly = Polygon(coordinate)
         clean_poly = poly.buffer(-20).buffer(20)
@@ -181,8 +182,9 @@ def get_cards(prediction: Results) -> Dict:
                 break
         all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
         scryfall_card_data = find_card_details(all_cards_pil)
+        cards_data.append(scryfall_card_data)
         print(scryfall_card_data["scryfall_uri"], "\n\n")
-    return final_card
+    return cards_data
 
 
 if __name__ == "__main__":

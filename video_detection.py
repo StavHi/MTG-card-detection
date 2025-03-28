@@ -112,7 +112,7 @@ def get_card_id_to_frame_data(video_prediction: List) -> Dict[int, FrameData]:
             for k, v in card_id_to_sorted_areas_filtered.items() if len(v) > 0}
 
 
-def predict_video(video_path: Path):
+def predict_video(video_path: Path) -> List[Dict]:
     """
     Given a video find the data of all the cards that are contained in it,
     Using Scryfall API and Gemini model.
@@ -120,12 +120,14 @@ def predict_video(video_path: Path):
     model = YOLO(WEIGHTS_PATH)
     video_prediction = model.track(video_path, show=True)
     card_id_to_best_frame_data = get_card_id_to_frame_data(video_prediction)
+    cards_data = []
     for card_id, frame_data in card_id_to_best_frame_data.items():
         # YOLO works with BGR, so changing it to RBG.
         prediction_data = PredictionData(
             MaskData([frame_data.frame.masks.xy[frame_data.mask_index]]),
             cv2.cvtColor(frame_data.frame.orig_img, cv2.COLOR_BGR2RGB))
-        get_cards(prediction_data)
+        cards_data += get_cards(prediction_data)
+    return cards_data
 
 
 if __name__ == "__main__":
