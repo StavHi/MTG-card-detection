@@ -37,6 +37,10 @@ def download_random_background() -> Image.Image:
 
 
 def get_augmentation_pipeline():
+    """
+    Augmentations for the whole image to better predict the images
+    (making the images look less digital)
+    """
     # Taken from https://github.com/hj3yoo/mtg_card_detector
     # Adds lightining and shadowing to the image for better detection
     seq = []
@@ -58,6 +62,10 @@ def get_augmentation_pipeline():
 
 
 class ImageGenerator:
+    """
+    Generates k (random number) cards and a background image.
+    Also, merges them together and aguments the whole image.
+    """
     def __init__(self):
         self.num_of_cards: int = random.randint(1, 10)
         self.background: Image.Image = download_random_background()
@@ -67,16 +75,21 @@ class ImageGenerator:
 
     # Define the transformation pipeline using torchvision
     def generate(self) -> Tuple[Image.Image, str]:
+        """
+        Returns the image with the background and the cards,
+        also a string with all the labels of the cards in YOLO format.
+        """
         self.list_of_cards = [CardImage(card).run() for card in
                               self.list_of_cards_paths]
+        image = self.background
         for card, _ in self.list_of_cards:
-            self.background.paste(card, (0, 0), card)
+            image.paste(card, (0, 0), card)
         lables = '\n'.join([card[1] for card in self.list_of_cards])
         agumentation_pipeline = get_augmentation_pipeline()
-        background = agumentation_pipeline.augment_image(
-            np.array(self.background))
-        self.background = Image.fromarray(background)
-        return self.background, lables
+        image = agumentation_pipeline.augment_image(
+            np.array(image))
+        image = Image.fromarray(image)
+        return image, lables
 
 
 if __name__ == "__main__":
