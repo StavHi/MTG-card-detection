@@ -20,7 +20,7 @@ import logging
 from scryfall_query import query_db_by_card_name_and_idx, query_scryfall
 
 WEIGHTS_PATH = "mtg_cards_detect_weights.pt"
-DEBUG = True
+DEBUG = False
 
 logger = logging.getLogger("CARD FINDER")
 
