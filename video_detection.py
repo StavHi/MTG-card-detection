@@ -38,11 +38,16 @@ def calculate_sharpness(image):
 
 
 def postprocess_polygon(polygon: Polygon) -> Polygon:
+    "Removing small noise from the Polygon"
     return polygon.buffer(-20).buffer(20)
 
 
 def process_card_frames(sharpness_scores: List[float], video_prediction: List,
                         card_id: int) -> List[FrameData]:
+    """
+    Filters all the images that contain the card_id, and converts the 
+    given infromation of the frame to FrameData object.
+    """
     return [FrameData(i, postprocess_polygon(Polygon(result.masks.xy[i])),
                       result, sharpness_score) for sharpness_score, result in
             zip(sharpness_scores, video_prediction) for i, curr_id
@@ -67,6 +72,11 @@ def filter_cards_by_max_area(
         card_id_to_max_area: Dict[int, float],
         card_id_to_frame_data_filtered: Dict[int, List[FrameData]],
         max_area_fraction: float = 0.9) -> Dict[int, List[FrameData]]:
+    """
+    For each card, filters frames that contain the card,
+    but their area is much lower then the max area that can be found in
+    all the frames. (to get the least truncated card images)
+    """
     return {card_id:
             [x for x in mask_and_frame if
              x.mask.area > max_area_fraction * card_id_to_max_area[card_id]]
@@ -75,6 +85,11 @@ def filter_cards_by_max_area(
 
 
 def get_card_id_to_frame_data(video_prediction: List) -> Dict[int, FrameData]:
+    """
+    Given the video prediction, find all the different cards in the video,
+    And returns a dictionary that maps the card id to the best frame that
+    contains it.
+    """
     card_ids = set(itertools.chain.from_iterable(
         [result.boxes.id.numpy().astype(int) for result in video_prediction]))
     sharpness_scores = [calculate_sharpness(x.orig_img) for x in
@@ -98,6 +113,10 @@ def get_card_id_to_frame_data(video_prediction: List) -> Dict[int, FrameData]:
 
 
 def predict_video(video_path: Path):
+    """
+    Given a video find the data of all the cards that are contained in it,
+    Using Scryfall API and Gemini model.
+    """
     model = YOLO(WEIGHTS_PATH)
     video_prediction = model.track(video_path, show=True)
     card_id_to_best_frame_data = get_card_id_to_frame_data(video_prediction)
@@ -110,4 +129,4 @@ def predict_video(video_path: Path):
 
 
 if __name__ == "__main__":
-    predict_video(Path("test2.mp4"))
+    predict_video(Path("test1.mp4"))
