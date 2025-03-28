@@ -15,9 +15,14 @@ import torch
 from google import genai
 from pydantic import BaseModel
 
+import logging
+
+from scryfall_query import query_db_by_card_name_and_idx, query_scryfall
+
 WEIGHTS_PATH = "mtg_cards_detect_weights.pt"
-API_SCRYFALL = "https://api.scryfall.com/cards"
 DEBUG = True
+
+logger = logging.getLogger("CARD FINDER")
 
 
 class ImagePrediction(BaseModel):
@@ -52,20 +57,19 @@ def predict(image_path: Path) -> Dict:
     return get_cards(prediction)
 
 
-def get_card_from_all_options(client: genai.Client, scryfall_cards: Dict,
-                              list_of_cards: List[Image.Image]) -> Dict:
+def get_card_from_all_options(client: genai.Client, 
+                              scryfall_cards_img_urls: List[Tuple[id, str]],
+                              list_of_cards: List[Image.Image]) -> int:
     """
-    Given all options found by the Scryfall API.
-    Queries using Gemini the best matched image and returns it.
+    Given all options found by the Scryfall API or the DB.
+    Queries using Gemini the best matched image and returns the best index in
+    the DB.
     """
-    if len(scryfall_cards["data"]) > 1:
+    if len(scryfall_cards_img_urls) > 1:
         print("Chosen more the one card, trying to filter based on gemini.")
         scryfall_images = [
-            Image.open(BytesIO(requests.get(card["image_uris"]
-                                            ["normal"]).content))
-            for card in scryfall_cards["data"] if "image_uris" in card]
-        scryfall_cards = [card for card in scryfall_cards["data"] if
-                          "image_uris" in card]
+            Image.open(BytesIO(requests.get(card_img_uri).content))
+            for card_img_uri in scryfall_cards_img_urls]
         response = client.models.generate_content(
             model="gemini-2.0-flash",
             contents=[
@@ -82,8 +86,7 @@ def get_card_from_all_options(client: genai.Client, scryfall_cards: Dict,
         chosen_idx = card_best_match_gemini["idx"]
     else:
         chosen_idx = 0
-        scryfall_cards = scryfall_cards["data"]
-    return scryfall_cards[chosen_idx]
+    return chosen_idx
 
 
 def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
@@ -107,12 +110,12 @@ def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
     print(card_details_gemini)
     card_name = card_details_gemini['mtg_card_name'].replace(
         ",", " ").replace("-", " ")
-    api_link = f"{API_SCRYFALL}/search?q={card_name}&unique=prints"
-    scryfall_cards = requests.get(api_link)
-    scryfall_cards = json.loads(scryfall_cards.text)
-    scryfall_card = get_card_from_all_options(client, scryfall_cards,
-                                              list_of_cards)
-    return scryfall_card
+    scryfall_cards_img_urls = query_scryfall(card_name)
+    scryfall_card_idx = get_card_from_all_options(
+        client, scryfall_cards_img_urls, list_of_cards)
+    scryfall_card = query_db_by_card_name_and_idx(card_name,
+                                                  scryfall_card_idx)
+    return scryfall_card, card_name
 
 
 def perspective_transform(prediction: Results, card_coords: List,
@@ -181,9 +184,12 @@ def get_cards(prediction: Results) -> List[Dict]:
                 plt.show()
                 break
         all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
-        scryfall_card_data = find_card_details(all_cards_pil)
-        cards_data.append(scryfall_card_data)
-        print(scryfall_card_data["scryfall_uri"], "\n\n")
+        scryfall_card_data, card_name = find_card_details(all_cards_pil)
+        cards_data.append((card_name, scryfall_card_data))
+        if scryfall_card_data is not None:
+            print(scryfall_card_data["scryfall_uri"], "\n\n")
+        else:
+            logger.info(f"Didn't detect any cards for {card_name}")
     return cards_data
 
 
