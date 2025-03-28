@@ -30,7 +30,7 @@ class ImageMatch(BaseModel):
     probability: float
 
 
-def predict(image_path: Path) -> Image:
+def predict(image_path: Path) -> Image.Image:
     model = YOLO(WEIGHTS_PATH)
     prediction = model.predict(image_path)[0]
     get_cards(prediction)
@@ -40,7 +40,11 @@ def predict(image_path: Path) -> Image:
 
 
 def get_card_from_all_options(client: genai.Client, scryfall_cards: Dict,
-                              list_of_cards: List[Image.Image]):
+                              list_of_cards: List[Image.Image]) -> Dict:
+    """
+    Given all options found by the Scryfall API.
+    Queries using Gemini the best matched image and returns it.
+    """
     if len(scryfall_cards["data"]) > 1:
         print("Chosen more the one card, trying to filter based on gemini.")
         scryfall_images = [
@@ -69,7 +73,11 @@ def get_card_from_all_options(client: genai.Client, scryfall_cards: Dict,
     return scryfall_cards[chosen_idx]
 
 
-def find_card_details(list_of_cards: List[Image.Image]) -> str:
+def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
+    """
+    Given the 4 possible cards' rotations,
+    finds the data about the image.
+    """
     path = Path("api_keys.json")
     key = json.loads(path.read_text()).get("GOOGLE_API")
     client = genai.Client(api_key=key)
@@ -97,6 +105,11 @@ def find_card_details(list_of_cards: List[Image.Image]) -> str:
 def perspective_transform(prediction: Results, card_coords: List,
                           normalized_frame: Polygon,
                           first_idx_coord: int) -> torch.Tensor:
+    """
+    Does "reverse" perspective transform, by coverting the coordinates of the
+    minimum rotated rectangle to coordinates that starts at (0, 0), parallel to x-axis
+    (the image will look like the camera directly looks at it)
+    """
     new_coords_order = card_coords[first_idx_coord:] + \
         card_coords[:first_idx_coord]
     img = torch.tensor(prediction.orig_img, dtype=torch.float32).permute(
@@ -110,6 +123,13 @@ def perspective_transform(prediction: Results, card_coords: List,
 
 def get_all_card_images(clean_poly: Polygon,
                         prediction: Results) -> Tuple[List, torch.Tensor]:
+    """
+    Given the Polygon of the image (predicted by YOLO)
+    And the prediction of the YOLO,
+    returns the images that will look like the camera directly looks at it.
+    (changing their perspective so they will be cropped better - with less
+    background)
+    """
     frame = clean_poly.minimum_rotated_rectangle
     normalized_frame = box(*frame.bounds)
     card_coords = list(frame.exterior.coords)[:4]
@@ -128,7 +148,14 @@ def get_all_card_images(clean_poly: Polygon,
     return all_cards_rotated, final_card
 
 
-def get_cards(prediction: Results):
+def get_cards(prediction: Results) -> Dict:
+    """
+    Given a YOLO prediction of a single image,
+    first preprocess all the cards, and
+    then queries Gemini and Scryfall APIs to find the data
+    of the best matching image.
+    Retuns information about the image.
+    """
     for coordinate in prediction.masks.xy:
         poly = Polygon(coordinate)
         clean_poly = poly.buffer(-20).buffer(20)
