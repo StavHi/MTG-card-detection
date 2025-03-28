@@ -1,53 +1,39 @@
-from http.client import HTTPException
 import io
-from pathlib import Path
-from fastapi.responses import Response
 from fastapi import FastAPI, UploadFile
 from find_cards import predict
 import uvicorn
 
+from utils import save_temp_file
 from video_detection import predict_video
 
 app = FastAPI()
 
 
 @app.get("/predict-image")
-async def index(image_file: UploadFile):
-    try:
-        contents = image_file.file.read()
-        with open(image_file.filename, 'wb') as f:
-            f.write(contents)
-    except Exception:
-        raise HTTPException(status_code=500, detail='Something went wrong')
-    finally:
-        image_file.file.close()
-    file_path = Path(image_file.filename)
-    im = predict(file_path)
+async def predict_image(image_file: UploadFile):
+    """
+    Returns the image with the cards that are predited by YOLO model.
+    """
+    file_path = save_temp_file(image_file)
+    im = predict_image(file_path)
     image_bytes = io.BytesIO()
     im.save(image_bytes, format="PNG")
     image_bytes = image_bytes.getvalue()
     file_path.unlink()
-    return Response(content=image_bytes, media_type="image/png")
+
+
+@app.get("/get-cards-in-image")
+async def index(image_file: UploadFile):
+    file_path = save_temp_file(image_file)
+    cards_data = predict(file_path)
+    file_path.unlink
 
 
 @app.get("/predict-video")
 async def predict_video_api(video_file: UploadFile):
-    # try:
-    #     contents = image_file.file.read()
-    #     with open(image_file.filename, 'wb') as f:
-    #         f.write(contents)
-    # except Exception:
-    #     raise HTTPException(status_code=500, detail='Something went wrong')
-    # finally:
-    #     image_file.file.close()
-    # file_path = Path(image_file.filename)
-    file_path = "test1.mp4"
-    im = predict_video(file_path)
-    image_bytes = io.BytesIO()
-    im.save(image_bytes, format="PNG")
-    image_bytes = image_bytes.getvalue()
+    file_path = save_temp_file(video_file)
+    cards_data = predict_video(file_path)
     file_path.unlink()
-    return Response(content=image_bytes, media_type="image/png")
 
 
 @app.get("/check")
