@@ -177,6 +177,7 @@ def get_cards(prediction: Results) -> List[Dict]:
     Retuns information about the image.
     """
     cards_data = []
+    id = 0
     for coordinate in prediction.masks.xy:
         poly = Polygon(coordinate)
         clean_poly = poly.buffer(-20).buffer(20)
@@ -188,13 +189,18 @@ def get_cards(prediction: Results) -> List[Dict]:
                     plt.imshow(x.permute(1, 2, 0))
                     plt.show()
                     break
-            all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
+            all_cards_pil = [TF.to_pil_image(card) for card in
+                             all_cards_rotated]
             scryfall_card_data, card_name = find_card_details(all_cards_pil)
             cards_data.append((card_name, scryfall_card_data))
             if scryfall_card_data is not None:
                 print(scryfall_card_data["scryfall_uri"], "\n\n")
             else:
                 logger.info(f"Didn't detect any cards for {card_name}")
+
+        if id == 1:
+            break
+        id += 1
     return cards_data
 
 
