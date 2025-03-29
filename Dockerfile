@@ -21,6 +21,7 @@ RUN pip install --no-cache-dir --upgrade -r requirements.txt
 # Copy the rest of the application code into the container
 COPY *.py .
 COPY mtg_cards_detect_weights.pt .
+COPY api_keys.json .
 
 # Expose the port that the app will run on
 EXPOSE 3100
