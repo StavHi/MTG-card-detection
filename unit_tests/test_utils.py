@@ -33,12 +33,18 @@ class TestYourFunctions(unittest.TestCase):
             {
                 'image_uris': 'https://example.com/image1.png',
                 'name': 'Card 1',
-                'type': 'Creature'
+                'type': 'Creature',
+                'lang': 'en', 
+                'scryfall_uri': 'https://example.com/image1.png',
+                'prices_usd': 3
             },
             {
                 'image_uris': 'https://example.com/image2.png',
                 'name': 'Card 2',
-                'type': 'Sorcery'
+                'type': 'Sorcery',
+                'lang': 'en', 
+                'scryfall_uri': 'https://example.com/image2.png',
+                'prices_usd': 5
             }
         ]
         df = pd.DataFrame(mock_data)
@@ -79,12 +85,20 @@ class TestYourFunctions(unittest.TestCase):
             ("Card1", {
                 "image_uris": {"small": "https://example.com/small_image1.png"},
                 "colors": ["Red"],
-                "keywords": ["Flying"]
+                "keywords": ["Flying"],
+                'lang': 'en', 
+                'scryfall_uri': 'https://example.com/image1.png',
+                'prices_usd': 3,
+                'name': 'name1'
             }),
             ("Card2", {
                 "image_uris": {"small": "https://example.com/small_image2.png"},
                 "colors": ["Blue"],
-                "keywords": ["Trample"]
+                "keywords": ["Trample"],
+                'lang': 'en', 
+                'scryfall_uri': 'https://example.com/image2.png',
+                'prices_usd': 5,
+                'name': 'name2'
             })
         ]
 
