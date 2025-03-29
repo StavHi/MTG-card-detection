@@ -41,6 +41,7 @@ def get_excel_bytes(wb: Workbook) -> BytesIO:
     output.seek(0)
     return output
 
+
 def create_excel_workbook(df: pd.DataFrame, img_size: int = 200):
 
     # Create an Excel Workbook and a Worksheet
@@ -56,6 +57,7 @@ def create_excel_workbook(df: pd.DataFrame, img_size: int = 200):
     for idx, row in df.iterrows():
         # Add image to the first column (A)
         image_url = row['image_uris']
+        img = None
         try:
             # Download the image
             img_response = requests.get(image_url)
@@ -72,8 +74,9 @@ def create_excel_workbook(df: pd.DataFrame, img_size: int = 200):
 
         # Add data from the other columns
         for col_num, column in enumerate(columns[1:], 2):
-            ws.cell(row=idx + 2, column=col_num, value=row[column])
-        ws.row_dimensions[idx + 2].height = img.height
+            ws.cell(row=idx + 2, column=col_num, value=str(row[column]))
+        if img is not None:
+            ws.row_dimensions[idx + 2].height = img.height
 
     # Adjust column widths to fit data
     for col_num, column_title in enumerate(columns, 1):
@@ -96,7 +99,8 @@ def process_card(card: Dict):
     """
     Changing the card's data, so that a dataframe can be created.
     """
-    del card["multiverse_ids"]
+    if "multiverse_ids" in card:
+        del card["multiverse_ids"]
     card["image_uris"] = card["image_uris"]["small"]
     for col in ["colors", "color_identity", "keywords", "games", "finishes",
                 "artist_ids", "frame_effects"]:
