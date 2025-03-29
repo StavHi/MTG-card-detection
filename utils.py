@@ -126,7 +126,8 @@ def post_process_data(cards_data: Dict):
     """
     logger.info("Creating excel file that contains"
                 "information about detected cards.")
-    cards_data_merged = [x[1] | {"predicted_name": x[0]} for x in cards_data]
+    cards_data_merged = [x[1] | {"predicted_name": x[0]} for x in cards_data
+                         if x[1] is not None]
     cards_data_merged = [process_card(card) for card in cards_data_merged]
     df = pd.json_normalize(cards_data_merged)
     return create_excel_workbook(df)

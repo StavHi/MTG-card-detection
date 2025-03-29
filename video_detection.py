@@ -118,20 +118,6 @@ def get_card_id_to_frame_data(video_prediction: List) -> Dict[int, FrameData]:
             for k, v in card_id_to_sorted_areas_filtered.items() if len(v) > 0}
 
 
-def process_card_data(card_id, frame_data):
-    """
-    Helper function to process card data in parallel using processes.
-    It will process each card's frame and return the prediction results.
-    """
-    logger.info("Processing the data of the frame for each card.")
-    # YOLO works with BGR, so changing it to RGB.
-    prediction_data = PredictionData(
-        MaskData([frame_data.frame.masks.xy[frame_data.mask_index]]),
-        cv2.cvtColor(frame_data.frame.orig_img, cv2.COLOR_BGR2RGB)
-    )
-    return get_cards(prediction_data)
-
-
 def predict_video(video_path: Path) -> List[Dict]:
     """
     Given a video find the data of all the cards that are contained in it,
@@ -139,27 +125,14 @@ def predict_video(video_path: Path) -> List[Dict]:
     """
     model = YOLO(WEIGHTS_PATH)
     video_prediction = model.track(video_path, show=True)
-    logger.info("Pre processing the mask data for each frame in the video")
     card_id_to_best_frame_data = get_card_id_to_frame_data(video_prediction)
-
     cards_data = []
-    # Using ProcessPoolExecutor for multi-processing the card processing
-    with concurrent.futures.ProcessPoolExecutor() as executor:
-        # Submit all the card processing tasks in parallel
-        future_to_card = {
-            executor.submit(process_card_data, card_id, frame_data): card_id
-            for card_id, frame_data in card_id_to_best_frame_data.items()
-        }
-        # Collect results as they are completed
-        for future in concurrent.futures.as_completed(future_to_card):
-            card_id = future_to_card[future]
-            try:
-                result = future.result()
-                cards_data.extend(result)
-            except Exception as exc:
-                logger.error(f"Card processing for card_id {card_id} "
-                             "generated an exception: {exc}")
-
+    for card_id, frame_data in card_id_to_best_frame_data.items():
+        # YOLO works with BGR, so changing it to RBG.
+        prediction_data = PredictionData(
+            MaskData([frame_data.frame.masks.xy[frame_data.mask_index]]),
+            cv2.cvtColor(frame_data.frame.orig_img, cv2.COLOR_BGR2RGB))
+        cards_data += get_cards(prediction_data)
     return cards_data
 
 

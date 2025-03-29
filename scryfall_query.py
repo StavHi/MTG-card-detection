@@ -84,14 +84,16 @@ def query_db_by_card_name_and_idx(card_name: str,
                    """, (card_name, ))
     result = cursor.fetchall()
     res = None
-    if len(result) > 0:
+    if len(result) > 0 and result[0][0] is not None:
         res = json.loads(result[0][0])
     return res
 
 
-def add_data_to_db(card_name: str, scryfall_data: Dict):
+def add_data_to_db(card_name: str, scryfall_data: Dict,
+                   min_size: int = 500):
     scryfall_data = scryfall_data["data"]
     scryfall_data = [data for data in scryfall_data if "image_uris" in data]
+    scryfall_data = scryfall_data[:min(min_size, len(scryfall_data))]
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("INSERT INTO cards (name, scryfall_data) VALUES (?, ?)",
