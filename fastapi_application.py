@@ -88,5 +88,5 @@ async def check():
 
 
 if __name__ == "__main__":
-    uvicorn.run(app)
+    uvicorn.run(app, timeout_keep_alive=20)
     print("Check")
