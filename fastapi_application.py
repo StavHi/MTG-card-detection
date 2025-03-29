@@ -1,9 +1,10 @@
 import io
 from fastapi import FastAPI, UploadFile
+from fastapi.responses import StreamingResponse
 from find_cards import predict
 import uvicorn
 
-from utils import save_temp_file
+from utils import post_process_data, save_temp_file
 from video_detection import predict_video
 
 app = FastAPI()
@@ -26,14 +27,25 @@ async def predict_image(image_file: UploadFile):
 async def index(image_file: UploadFile):
     file_path = save_temp_file(image_file)
     cards_data = predict(file_path)
-    file_path.unlink
-
+    file_path.unlink()
+    excel_bytes = post_process_data(cards_data)
+    return StreamingResponse(
+        excel_bytes,
+        media_type="application/vnd.openxmlformats-officedocument."
+        "spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=export.xlsx"})
 
 @app.get("/predict-video")
 async def predict_video_api(video_file: UploadFile):
     file_path = save_temp_file(video_file)
     cards_data = predict_video(file_path)
     file_path.unlink()
+    excel_bytes = post_process_data(cards_data)
+    return StreamingResponse(
+        excel_bytes,
+        media_type="application/vnd.openxmlformats-officedocument."
+        "spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=export.xlsx"})
 
 
 @app.get("/check")
