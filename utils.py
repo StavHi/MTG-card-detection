@@ -7,16 +7,21 @@ import requests
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image
 from io import BytesIO
+import logging
 
 from find_cards import predict
 
+logger = logging.getLogger("DETECTION PROCESS")
+
 
 def save_temp_file(file: UploadFile) -> Path:
+    logger.info("Saving temporary file that was uploaded by the user.")
     try:
         contents = file.file.read()
         with open(file.filename, 'wb') as f:
             f.write(contents)
     except Exception:
+        logger.error("Couldn't save image")
         raise HTTPException(status_code=500, detail='Something went wrong')
     finally:
         file.file.close()
@@ -70,7 +75,7 @@ def create_excel_workbook(df: pd.DataFrame, img_size: int = 200):
             # Insert the image into the corresponding cell in the first column
             ws.add_image(img, f'A{idx + 2}')
         except Exception as e:
-            print(f"Error loading image {image_url}: {e}")
+            logger.error(f"Error loading image {image_url}: {e}")
 
         # Add data from the other columns
         for col_num, column in enumerate(columns[1:], 2):
@@ -119,6 +124,8 @@ def post_process_data(cards_data: Dict):
     """
     Converts cards_data to an excel file.
     """
+    logger.info("Creating excel file that contains"
+                "information about detected cards.")
     cards_data_merged = [x[1] | {"predicted_name": x[0]} for x in cards_data]
     cards_data_merged = [process_card(card) for card in cards_data_merged]
     df = pd.json_normalize(cards_data_merged)

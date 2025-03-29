@@ -1,14 +1,19 @@
 import io
+import traceback
 from fastapi import FastAPI, UploadFile
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from find_cards import predict
 import uvicorn
+import logging
 
 from utils import post_process_data, save_temp_file
 from video_detection import predict_video
 
 app = FastAPI()
+
+
+logger = logging.getLogger("API")
 
 
 # Run website with python -m http.server 5500
@@ -40,29 +45,41 @@ async def predict_image(image_file: UploadFile):
 
 @app.post("/get-cards-in-image")
 async def index(image_file: UploadFile):
-    file_path = save_temp_file(image_file)
-    cards_data = predict(file_path)
-    file_path.unlink()
-    excel_bytes = post_process_data(cards_data)
-    return StreamingResponse(
-        excel_bytes,
-        media_type="application/vnd.openxmlformats-officedocument."
-        "spreadsheetml.sheet",
-        headers={"Content-Disposition":
-                 "attachment; filename=cards_data.xlsx"})
+    logger.info("Predicting a single image")
+    try:
+        file_path = save_temp_file(image_file)
+        cards_data = predict(file_path)
+        file_path.unlink()
+        excel_bytes = post_process_data(cards_data)
+        return StreamingResponse(
+            excel_bytes,
+            media_type="application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet",
+            headers={"Content-Disposition":
+                     "attachment; filename=cards_data.xlsx"})
+    except Exception as e:
+        logger.error(f"Error predicting a single image - {e}")
+        logger.error("Traceback:\n" + traceback.format_exc())
+        return []  # Return an empty list if an error occurs
 
 
 @app.post("/predict-video")
 async def predict_video_api(video_file: UploadFile):
-    file_path = save_temp_file(video_file)
-    cards_data = predict_video(file_path)
-    file_path.unlink()
-    excel_bytes = post_process_data(cards_data)
-    return StreamingResponse(excel_bytes,
-                             media_type="application/vnd.openxmlformats-"
-                             "officedocument.spreadsheetml.sheet",
-                             headers={"Content-Disposition": "attachment;"
-                                      " filename=cards_data.xlsx"})
+    logger.info("Predicting a video")
+    try:
+        file_path = save_temp_file(video_file)
+        cards_data = predict_video(file_path)
+        file_path.unlink()
+        excel_bytes = post_process_data(cards_data)
+        return StreamingResponse(
+            excel_bytes, media_type="application/vnd.openxmlformats-"
+            "officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": "attachment;"
+                     " filename=cards_data.xlsx"})
+    except Exception as e:
+        logger.error(f"Error predicting video - {e}")
+        logger.error("Traceback:\n" + traceback.format_exc())
+        return []
 
 
 @app.get("/check")

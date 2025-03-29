@@ -55,7 +55,9 @@ def predict(image_path: Path) -> Dict:
     Uses YOLO to predict an image and return image's
     cards infomation.
     """
+    logger.info("Loading YOLO model")
     model = YOLO(WEIGHTS_PATH)
+    logger.info("Detecting cards in image")
     prediction = model.predict(image_path)[0]
     return get_cards(prediction)
 
@@ -68,8 +70,11 @@ def get_card_from_all_options(client: genai.Client,
     Queries using Gemini the best matched image and returns the best index in
     the DB.
     """
+    logger.info("Querying Gemini to match the card with its possible"
+                "candidates")
     if len(scryfall_cards_img_urls) > 1:
-        print("Chosen more the one card, trying to filter based on gemini.")
+        logger.info("Chosen more the one card, trying to filter based on"
+                    " gemini.")
         scryfall_images = [
             Image.open(BytesIO(requests.get(card_img_uri).content))
             for card_img_uri in scryfall_cards_img_urls]
@@ -97,6 +102,7 @@ def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
     Given the 4 possible cards' rotations,
     finds the data about the image.
     """
+    logger.info("Querying Gemini to find the card's name")
     key = os.environ['GEMINI_API_KEY']
     client = genai.Client(api_key=key)
     response = client.models.generate_content(
@@ -109,7 +115,7 @@ def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
         }
     )
     card_details_gemini = json.loads(response.text)
-    print(card_details_gemini)
+    logger.info(f"Gemini respone: {card_details_gemini}")
     card_name = card_details_gemini['mtg_card_name'].replace(
         ",", " ").replace("-", " ")
     scryfall_cards_img_urls = query_scryfall(card_name)
@@ -177,7 +183,8 @@ def process_card(coordinate, prediction):
     poly = Polygon(coordinate)
     clean_poly = poly.buffer(-20).buffer(20)
     if clean_poly.area > 0 and not clean_poly.is_empty:
-        all_cards_rotated, final_card = get_all_card_images(clean_poly, prediction)
+        all_cards_rotated, final_card = get_all_card_images(clean_poly,
+                                                            prediction)
         if DEBUG:
             for x in all_cards_rotated:
                 plt.imshow(x.permute(1, 2, 0))
@@ -186,7 +193,8 @@ def process_card(coordinate, prediction):
         all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
         scryfall_card_data, card_name = find_card_details(all_cards_pil)
         if scryfall_card_data is not None:
-            logger.info(f"Card found: {card_name} - {scryfall_card_data['scryfall_uri']}")
+            logger.info(f"Card found: {card_name} - {
+                scryfall_card_data['scryfall_uri']}")
             return (card_name, scryfall_card_data)
         else:
             logger.info(f"Didn't detect any cards for {card_name}")
@@ -201,6 +209,7 @@ def get_cards(prediction: Results) -> List[Dict]:
     of the best matching image.
     Returns information about the image.
     """
+    logger.info("Getting cards' information after detection by YOLO model")
     cards_data = []
     coordinates = prediction.masks.xy
 
@@ -223,8 +232,8 @@ def get_cards(prediction: Results) -> List[Dict]:
             card_data = result.get()
             if card_data:
                 cards_data.append(card_data)
-    
     return cards_data
+
 
 if __name__ == "__main__":
     predict(Path("34.png"))
