@@ -126,6 +126,8 @@ def perspective_transform(prediction: Results, card_coords: List,
     minimum rotated rectangle to coordinates that starts at (0, 0), parallel
     to x-axis (the image will look like the camera directly looks at it)
     """
+    if len(card_coords) == 0:
+        raise IndexError
     new_coords_order = card_coords[first_idx_coord:] + \
         card_coords[:first_idx_coord]
     img = torch.tensor(prediction.orig_img, dtype=torch.float32).permute(
@@ -146,6 +148,8 @@ def get_all_card_images(clean_poly: Polygon,
     (changing their perspective so they will be cropped better - with less
     background)
     """
+    if clean_poly.is_empty:
+        raise ValueError
     frame = clean_poly.minimum_rotated_rectangle
     normalized_frame = box(*frame.bounds)
     card_coords = list(frame.exterior.coords)[:4]
@@ -176,20 +180,21 @@ def get_cards(prediction: Results) -> List[Dict]:
     for coordinate in prediction.masks.xy:
         poly = Polygon(coordinate)
         clean_poly = poly.buffer(-20).buffer(20)
-        all_cards_rotated, final_card = get_all_card_images(clean_poly,
-                                                            prediction)
-        if DEBUG:
-            for x in all_cards_rotated:
-                plt.imshow(x.permute(1, 2, 0))
-                plt.show()
-                break
-        all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
-        scryfall_card_data, card_name = find_card_details(all_cards_pil)
-        cards_data.append((card_name, scryfall_card_data))
-        if scryfall_card_data is not None:
-            print(scryfall_card_data["scryfall_uri"], "\n\n")
-        else:
-            logger.info(f"Didn't detect any cards for {card_name}")
+        if clean_poly.area > 0 and not clean_poly.is_empty:
+            all_cards_rotated, final_card = get_all_card_images(clean_poly,
+                                                                prediction)
+            if DEBUG:
+                for x in all_cards_rotated:
+                    plt.imshow(x.permute(1, 2, 0))
+                    plt.show()
+                    break
+            all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
+            scryfall_card_data, card_name = find_card_details(all_cards_pil)
+            cards_data.append((card_name, scryfall_card_data))
+            if scryfall_card_data is not None:
+                print(scryfall_card_data["scryfall_uri"], "\n\n")
+            else:
+                logger.info(f"Didn't detect any cards for {card_name}")
     return cards_data
 
 

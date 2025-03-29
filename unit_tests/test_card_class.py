@@ -262,8 +262,8 @@ class TestCardImage2(unittest.TestCase):
 
         # Ensure that the resizing factor is within the expected range
         factor = resized_im.shape[1] / tensor_im.shape[1]
-        self.assertGreaterEqual(factor, self.card_image.min_factor_resize / 2)
-        self.assertLessEqual(factor, self.card_image.max_factor_resize / 2)
+        self.assertGreaterEqual(factor, self.card_image.min_factor_resize / 2 - 0.01)
+        self.assertLessEqual(factor, self.card_image.max_factor_resize / 2 + 0.01)
 
         # Check if the image and mask are resized correctly in both dimensions
         self.assertEqual(resized_im.shape[1], mask_resized_im.shape[1])

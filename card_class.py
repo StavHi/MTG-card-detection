@@ -14,6 +14,7 @@ import cv2
 
 DEBUG = False
 
+
 def convert_segmentation_to_yolo_format(mask: torch.Tensor,
                                         class_id: int = 0) -> str:
     """
