@@ -1,7 +1,15 @@
 FROM python:3.13
 
+# Set the build argument (API_KEY)
+ARG GEMINI_API_KEY
+
 # Set the working directory in the container
 WORKDIR /
+
+
+# Set the environment variable inside the container
+ENV GEMINI_API_KEY=${GEMINI_API_KEY}
+
 
 # Copy the requirements file into the container
 COPY requirements.txt .
@@ -21,7 +29,6 @@ RUN pip install --no-cache-dir --upgrade -r requirements.txt
 # Copy the rest of the application code into the container
 COPY *.py .
 COPY mtg_cards_detect_weights.pt .
-COPY api_keys.json .
 
 # Expose the port that the app will run on
 EXPOSE 3100

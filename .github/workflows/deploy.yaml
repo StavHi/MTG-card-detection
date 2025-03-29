@@ -56,7 +56,7 @@ jobs:
 
     - name: Build and Push Docker image
       run: |
-        docker build . --tag ${{ secrets.AZURE_REGISTRY_NAME }}.azurecr.io/mtg-card-detection:latest
+        docker build . --tag ${{ secrets.AZURE_REGISTRY_NAME }}.azurecr.io/mtg-card-detection:latest --build-arg GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
         docker push ${{ secrets.AZURE_REGISTRY_NAME }}.azurecr.io/mtg-card-detection:latest
 
     - name: Deploy to Azure App Service

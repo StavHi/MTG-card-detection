@@ -1,5 +1,6 @@
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 from typing import Dict, List, Tuple
 import requests
@@ -57,7 +58,7 @@ def predict(image_path: Path) -> Dict:
     return get_cards(prediction)
 
 
-def get_card_from_all_options(client: genai.Client, 
+def get_card_from_all_options(client: genai.Client,
                               scryfall_cards_img_urls: List[Tuple[id, str]],
                               list_of_cards: List[Image.Image]) -> int:
     """
@@ -94,8 +95,7 @@ def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
     Given the 4 possible cards' rotations,
     finds the data about the image.
     """
-    path = Path("api_keys.json")
-    key = json.loads(path.read_text()).get("GOOGLE_API")
+    key = os.environ['GEMINI_API_KEY']
     client = genai.Client(api_key=key)
     response = client.models.generate_content(
         model="gemini-2.0-flash",
