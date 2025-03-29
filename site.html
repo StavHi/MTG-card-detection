@@ -14,7 +14,7 @@
             align-items: center;
             height: 100vh;
             margin: 0;
-            padding-top: 60px; /* Prevent content from being hidden under navbar */
+            padding-top: 60px;
         }
 
         /* NAVBAR */
@@ -56,6 +56,11 @@
             width: 400px;
             text-align: center;
             margin-top: 20px;
+            display: none;
+        }
+
+        .container.active {
+            display: block;
         }
 
         input[type="file"] {
@@ -126,18 +131,31 @@
         .hidden {
             display: none;
         }
+
+        .uploaded-image-container {
+            margin-top: 20px;
+        }
+
+        .uploaded-image-container img {
+            width: 100%;
+            max-width: 300px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
     </style>
 </head>
 <body>
+
     <!-- NAVIGATION BAR -->
     <div class="navbar">
-        <button onclick="showUploadSection('image')">Upload Image</button>
-        <button onclick="showUploadSection('video')">Upload Video</button>
+        <button onclick="showUploadSection('imageUpload')">Detect Cards in Image</button>
+        <button onclick="showUploadSection('videoUpload')">Detect Cards in Video</button>
+        <button onclick="showUploadSection('predictImage')">Predict Image</button>
     </div>
 
-    <!-- IMAGE UPLOAD SECTION (Shown by Default) -->
-    <div id="imageUpload" class="container">
-        <h2>Upload an Image</h2>
+    <!-- IMAGE UPLOAD SECTION -->
+    <div id="imageUpload" class="container active">
+        <h2>Detect Cards in Image</h2>
         <input type="file" id="imageInput">
         <button id="imageUploadButton" onclick="uploadImage()">Upload & Process</button>
         <div id="imageAlertMessage" class="alert"></div>
@@ -145,9 +163,9 @@
         <a id="imageDownloadLink" href="#" target="_blank">Download Excel</a>
     </div>
 
-    <!-- VIDEO UPLOAD SECTION (Hidden Initially) -->
-    <div id="videoUpload" class="container hidden">
-        <h2>Upload a Video</h2>
+    <!-- VIDEO UPLOAD SECTION -->
+    <div id="videoUpload" class="container">
+        <h2>Detect Cards in Video</h2>
         <input type="file" id="videoInput">
         <button id="videoUploadButton" onclick="uploadVideo()">Upload & Process</button>
         <div id="videoAlertMessage" class="alert"></div>
@@ -155,20 +173,39 @@
         <a id="videoDownloadLink" href="#" target="_blank">Download Excel</a>
     </div>
 
-    <script>
-        function showUploadSection(section) {
-            document.getElementById('imageUpload').classList.add('hidden');
-            document.getElementById('videoUpload').classList.add('hidden');
+    <!-- IMAGE PREDICTION SECTION -->
+    <div id="predictImage" class="container">
+        <h2>Upload an Image for Prediction</h2>
+        <input type="file" id="predictImageInput">
+        <button id="predictImageButton" onclick="predictImage()">Predict & Display</button>
+        <div id="predictImageAlertMessage" class="alert"></div>
+        <div class="uploaded-image-container" id="uploadedImageContainer"></div>
+    </div>
 
-            if (section === 'image') {
-                document.getElementById('imageUpload').classList.remove('hidden');
-            } else {
-                document.getElementById('videoUpload').classList.remove('hidden');
+    <script>
+        function showUploadSection(sectionId) {
+            // Hide all sections
+            document.querySelectorAll('.container').forEach(container => container.classList.remove('active'));
+
+            // Show the selected section
+            const selectedSection = document.getElementById(sectionId);
+            if (selectedSection) {
+                selectedSection.classList.add('active');
             }
         }
 
         function sleep(ms) {
             return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function getApiUrl() {
+            // Detect if we are running on localhost (port 8000)
+            const isLocal = true;
+            if (isLocal) {
+                return 'http://localhost:8000';  // Local server URL
+            } else {
+                return 'https://mtg-card-detection-cgdke4hefhd6hmgv.canadacentral-01.azurewebsites.net';  // Deployed server URL
+            }
         }
 
         async function uploadFile(fileInputId, apiEndpoint, alertMessageId, downloadLinkId, buttonId, file_arg_name) {
@@ -193,7 +230,7 @@
                 uploadButton.disabled = true;
                 uploadButton.innerHTML = 'Processing... <span class="loading"></span>';
 
-                const response = await fetch(apiEndpoint, {
+                const response = await fetch(`${getApiUrl()}/${apiEndpoint}`, {
                     method: "POST",
                     body: formData
                 });
@@ -219,14 +256,59 @@
             }
         }
 
-        function uploadImage() {
-            uploadFile("imageInput", " https://mtg-card-detection-cgdke4hefhd6hmgv.canadacentral-01.azurewebsites.net/get-cards-in-image", "imageAlertMessage", "imageDownloadLink", "imageUploadButton", 
-                "image_file");
+        async function uploadImage() {
+            uploadFile('imageInput', 'get-cards-in-image', 'imageAlertMessage', 'imageDownloadLink', 'imageUploadButton', 'image_file');
         }
 
-        function uploadVideo() {
-            uploadFile("videoInput", " https://mtg-card-detection-cgdke4hefhd6hmgv.canadacentral-01.azurewebsites.net/predict-video", "videoAlertMessage", "videoDownloadLink", "videoUploadButton",
-                "video_file");
+        async function uploadVideo() {
+            uploadFile('videoInput', 'predict-video', 'videoAlertMessage', 'videoDownloadLink', 'videoUploadButton', 'video_file');
+        }
+
+        async function predictImage() {
+            const fileInput = document.getElementById('predictImageInput');
+            const alertMessage = document.getElementById('predictImageAlertMessage');
+            const uploadButton = document.getElementById('predictImageButton');
+            const uploadedImageContainer = document.getElementById('uploadedImageContainer');
+
+            alertMessage.textContent = '';
+            uploadedImageContainer.innerHTML = '';
+
+            if (!fileInput.files.length) {
+                alertMessage.textContent = "Please select an image!";
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('image_file', file);
+
+            try {
+                uploadButton.disabled = true;
+                uploadButton.innerHTML = 'Processing... <span class="loading"></span>';
+
+                const response = await fetch(`${getApiUrl()}/predict-image`, {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error("Failed to get image prediction.");
+                }
+
+                const blob = await response.blob();
+                const imgURL = URL.createObjectURL(blob);
+
+                const img = document.createElement('img');
+                img.src = imgURL;
+                img.alt = "Predicted Image";
+                uploadedImageContainer.appendChild(img);
+
+            } catch (error) {
+                alertMessage.textContent = error.message;
+            } finally {
+                uploadButton.disabled = false;
+                uploadButton.innerHTML = 'Predict & Display';
+            }
         }
     </script>
 </body>

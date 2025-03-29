@@ -1,9 +1,9 @@
 import io
 import traceback
-from fastapi import FastAPI, UploadFile
+from fastapi import FastAPI, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
-from find_cards import predict
+from find_cards import get_predicted_image, predict
 import uvicorn
 import logging
 
@@ -33,14 +33,15 @@ app.add_middleware(
 @app.post("/predict-image")
 async def predict_image(image_file: UploadFile):
     """
-    Returns the image with the cards that are predited by YOLO model.
+    Returns the image that is predited by YOLO model.
     """
     file_path = save_temp_file(image_file)
-    im = predict_image(file_path)
+    im = get_predicted_image(file_path)
     image_bytes = io.BytesIO()
     im.save(image_bytes, format="PNG")
     image_bytes = image_bytes.getvalue()
     file_path.unlink()
+    return Response(content=image_bytes, media_type="image/png")
 
 
 @app.post("/get-cards-in-image")
