@@ -34,4 +34,4 @@ COPY mtg_cards_detect_weights.pt .
 EXPOSE 3100
 
 # Command to run the application using Uvicorn
-CMD ["uvicorn", "fastapi_application:app", "--host", "0.0.0.0", "--port", "3100", "--workers", "1", "--timeout_keep_alive", "20"]
+CMD ["uvicorn", "fastapi_application:app", "--host", "0.0.0.0", "--port", "3100", "--workers", "1", "--timeout-keep-alive", "20"]
