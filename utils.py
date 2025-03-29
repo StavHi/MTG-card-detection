@@ -51,52 +51,61 @@ def create_excel_workbook(df: pd.DataFrame, img_size: int = 200):
 
     # Create an Excel Workbook and a Worksheet
     wb = Workbook()
-    ws = wb.active
 
-    # Set up the header row for the DataFrame's columns
-    columns = list(df.columns)
-    for col_num, column_title in enumerate(columns, 1):
-        ws.cell(row=1, column=col_num, value=column_title)
+    for sheet_name, curr_relevant_columns in \
+        [("raw", df.columns), ("data", ["name", "lang", 
+                                        "scryfall_uri", "prices_usd", "image_uris"])]:
+        curr_df = df[curr_relevant_columns]
+        wb.create_sheet(sheet_name)
+        ws = wb[sheet_name]
 
-    # Loop through the rows of the DataFrame, adding data and images
-    for idx, row in df.iterrows():
-        # Add image to the first column (A)
-        image_url = row['image_uris']
-        img = None
-        try:
-            # Download the image
-            img_response = requests.get(image_url)
-            img = Image(BytesIO(img_response.content))
+        # Set up the header row for the DataFrame's columns
+        columns = list(curr_df.columns)
+        for col_num, column_title in enumerate(columns, 2):
+            ws.cell(row=1, column=col_num, value=column_title)
 
-            # Resize image as needed (e.g., 100x100)
-            img.width = img_size  # Adjust image width as needed
-            img.height = img_size  # Adjust image height as needed
+        # Loop through the rows of the DataFrame, adding data and images
+        for idx, row in curr_df.iterrows():
+            # Add image to the first column (A)
+            image_url = row['image_uris']
+            img = None
+            try:
+                # Download the image
+                img_response = requests.get(image_url)
+                img = Image(BytesIO(img_response.content))
 
-            # Insert the image into the corresponding cell in the first column
-            ws.add_image(img, f'A{idx + 2}')
-        except Exception as e:
-            logger.error(f"Error loading image {image_url}: {e}")
+                # Resize image as needed (e.g., 100x100)
+                img.width = img_size  # Adjust image width as needed
+                img.height = img_size  # Adjust image height as needed
 
-        # Add data from the other columns
-        for col_num, column in enumerate(columns[1:], 2):
-            ws.cell(row=idx + 2, column=col_num, value=str(row[column]))
-        if img is not None:
-            ws.row_dimensions[idx + 2].height = img.height
+                # Insert the image into the corresponding cell in the first column
+                ws.add_image(img, f'A{idx + 2}')
+            except Exception as e:
+                logger.error(f"Error loading image {image_url}: {e}")
 
-    # Adjust column widths to fit data
-    for col_num, column_title in enumerate(columns, 1):
-        max_length = 0
-        column = get_column_letter(col_num)  # For column A, B, C, etc.
+            # Add data from the other columns
+            for col_num, column in enumerate(columns, 2):
+                ws.cell(row=idx + 2, column=col_num, value=str(row[column]))
+            if img is not None:
+                ws.row_dimensions[idx + 2].height = img.height
 
-        # Find the maximum length of the content in the column
-        for row in range(2, len(df) + 2):
-            cell_value = str(ws.cell(row=row, column=col_num).value)
-            max_length = max(max_length, len(cell_value))
+        # Adjust column widths to fit data
+        for col_num, column_title in enumerate(columns, 1):
+            max_length = 0
+            column = get_column_letter(col_num)  # For column A, B, C, etc.
 
-        # Set the column width based on the maximum length of content
-        adjusted_width = (max_length + 2)
-        ws.column_dimensions[column].width = max(img_size / 6, adjusted_width)
+            # Find the maximum length of the content in the column
+            for row in range(2, len(curr_df) + 2):
+                cell_value = str(ws.cell(row=row, column=col_num).value)
+                max_length = max(max_length, len(cell_value))
 
+            # Set the column width based on the maximum length of content
+            adjusted_width = (max_length + 2)
+            ws.column_dimensions[column].width = max(img_size / 6, adjusted_width)
+
+    if "Sheet" in wb:
+        del wb["Sheet"]
+    wb._sheets.sort(key=lambda ws: ws.title)
     return get_excel_bytes(wb)
 
 
