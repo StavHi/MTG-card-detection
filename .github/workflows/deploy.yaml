@@ -10,9 +10,8 @@ permissions:
   pages: write
   id-token: write
 
-
 jobs:
-
+  
   # This job will run the tests and must pass before deployment
   test:
     runs-on: ubuntu-latest
@@ -40,6 +39,7 @@ jobs:
 
   build-and-deploy:
     runs-on: ubuntu-20.04
+    needs: test  # Ensures this job only runs if the 'test' job succeeds
 
     steps:
     - name: Checkout code
