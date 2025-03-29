@@ -35,8 +35,8 @@ def create_images(path: Path, num_of_images: int):
             logger.info("Couldn't generate image")
 
 
-def create_dataset(num_train_images: int = 100, num_val_images: int = 20,
-                   num_test_images: int = 20):
+def create_dataset(num_train_images: int = 20000, num_val_images: int = 4000,
+                   num_test_images: int = 4000):
     """
     Creates dataset in YOLO format.
     """
