@@ -2,6 +2,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import time
 from typing import Dict, List, Tuple
 import requests
 from matplotlib import pyplot as plt
@@ -15,6 +16,7 @@ from ultralytics.engine.results import Results
 import torch
 from google import genai
 from pydantic import BaseModel
+from multiprocessing import Pool
 
 import logging
 
@@ -168,36 +170,61 @@ def get_all_card_images(clean_poly: Polygon,
     return all_cards_rotated, final_card
 
 
+def process_card(coordinate, prediction):
+    """
+    Process a single card (this will be run in a separate process).
+    """
+    poly = Polygon(coordinate)
+    clean_poly = poly.buffer(-20).buffer(20)
+    if clean_poly.area > 0 and not clean_poly.is_empty:
+        all_cards_rotated, final_card = get_all_card_images(clean_poly, prediction)
+        if DEBUG:
+            for x in all_cards_rotated:
+                plt.imshow(x.permute(1, 2, 0))
+                plt.show()
+                break
+        all_cards_pil = [TF.to_pil_image(card) for card in all_cards_rotated]
+        scryfall_card_data, card_name = find_card_details(all_cards_pil)
+        if scryfall_card_data is not None:
+            logger.info(f"Card found: {card_name} - {scryfall_card_data['scryfall_uri']}")
+            return (card_name, scryfall_card_data)
+        else:
+            logger.info(f"Didn't detect any cards for {card_name}")
+    return None
+
+
 def get_cards(prediction: Results) -> List[Dict]:
     """
     Given a YOLO prediction of a single image,
     first preprocess all the cards, and
-    then queries Gemini and Scryfall APIs to find the data
+    then query Gemini and Scryfall APIs to find the data
     of the best matching image.
-    Retuns information about the image.
+    Returns information about the image.
     """
     cards_data = []
-    for coordinate in prediction.masks.xy:
-        poly = Polygon(coordinate)
-        clean_poly = poly.buffer(-20).buffer(20)
-        if clean_poly.area > 0 and not clean_poly.is_empty:
-            all_cards_rotated, final_card = get_all_card_images(clean_poly,
-                                                                prediction)
-            if DEBUG:
-                for x in all_cards_rotated:
-                    plt.imshow(x.permute(1, 2, 0))
-                    plt.show()
-                    break
-            all_cards_pil = [TF.to_pil_image(card) for card in
-                             all_cards_rotated]
-            scryfall_card_data, card_name = find_card_details(all_cards_pil)
-            cards_data.append((card_name, scryfall_card_data))
-            if scryfall_card_data is not None:
-                print(scryfall_card_data["scryfall_uri"], "\n\n")
-            else:
-                logger.info(f"Didn't detect any cards for {card_name}")
-    return cards_data
+    coordinates = prediction.masks.xy
 
+    # Initialize a multiprocessing Pool
+    with Pool() as pool:
+        results = []
+        for idx, coordinate in enumerate(coordinates):
+            result = pool.apply_async(process_card, args=(coordinate,
+                                                          prediction))
+            results.append(result)
+
+            # Sleep for 1 minute after every 5 iterations
+            if (idx + 1) % 5 == 0:
+                logger.info(f"Sleeping for 20 sec after {idx + 1} ",
+                            "iterations..")
+                time.sleep(20)
+
+        # Collect all results
+        for result in results:
+            card_data = result.get()
+            if card_data:
+                cards_data.append(card_data)
+    
+    return cards_data
 
 if __name__ == "__main__":
     predict(Path("34.png"))
