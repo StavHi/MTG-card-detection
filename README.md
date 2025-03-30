@@ -50,7 +50,9 @@ To run the image detection locally, you can run the file find_cards.py
 Please remember to change the file name before.
 
 On server, use the following API call:
+
 https://mtg-card-detection-cgdke4hefhd6hmgv.canadacentral-01.azurewebsites.net/get-cards-in-image
+
 And upload an image file with the key of image_file
 
 
@@ -60,7 +62,9 @@ To run the video detection locally, you can run the file video_detection.py
 Please remember to change the file name before.
 
 On server, use the following API call:
+
 https://mtg-card-detection-cgdke4hefhd6hmgv.canadacentral-01.azurewebsites.net/predict-video
+
 And upload a video file with the key of video_file
 
 
@@ -72,3 +76,8 @@ python -m http.server 5500
 ```
 
 Then enter http://localhost:5500/site.html
+
+
+## Run server locally:
+To run the server locally, please run the "fastapi_application.py" file
+And change the variable "islocal" to true in "site.html" file.
