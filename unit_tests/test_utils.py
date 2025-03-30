@@ -55,7 +55,48 @@ class TestYourFunctions(unittest.TestCase):
         mock_requests_get.return_value = mock_img_response
 
         # Create workbook
-        excel_bytes = create_excel_workbook(df)
+        excel_bytes = create_excel_workbook(df, 
+                                        columns_data=["name", "lang", "scryfall_uri",
+                                                      "prices_usd", "image_uris"],
+                                                      add_imgs=True)
+
+        # Assert that the returned object is of type BytesIO
+        self.assertIsInstance(excel_bytes, BytesIO)
+
+    
+    @patch('requests.get')
+    def test_create_excel_workbook2(self, mock_requests_get):
+        # Prepare mock data
+        mock_data = [
+            {
+                'image_uris': 'https://example.com/image1.png',
+                'name': 'Card 1',
+                'type': 'Creature',
+                'lang': 'en', 
+                'scryfall_uri': 'https://example.com/image1.png',
+                'prices_usd': 3
+            },
+            {
+                'image_uris': 'https://example.com/image2.png',
+                'name': 'Card 2',
+                'type': 'Sorcery',
+                'lang': 'en', 
+                'scryfall_uri': 'https://example.com/image2.png',
+                'prices_usd': 5
+            }
+        ]
+        df = pd.DataFrame(mock_data)
+
+        # Mock the requests.get call to simulate image downloading
+        mock_img_response = MagicMock()
+        mock_img_response.content = b'fake_image_data'
+        mock_requests_get.return_value = mock_img_response
+
+        # Create workbook
+        excel_bytes = create_excel_workbook(df, 
+                                        columns_data=["name", "lang", "scryfall_uri",
+                                                      "prices_usd", "image_uris"],
+                                                      add_imgs=False)
 
         # Assert that the returned object is of type BytesIO
         self.assertIsInstance(excel_bytes, BytesIO)
@@ -103,7 +144,10 @@ class TestYourFunctions(unittest.TestCase):
         ]
 
         # Mock the DataFrame creation
-        excel_bytes = post_process_data(cards_data)
+        excel_bytes = post_process_data(cards_data, 
+                                        columns_data=["name", "lang", "scryfall_uri",
+                                                      "prices_usd", "image_uris"],
+                                                      add_imgs=True)
 
         # Assert the result is BytesIO
         self.assertIsInstance(excel_bytes, BytesIO)
