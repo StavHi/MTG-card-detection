@@ -157,7 +157,7 @@
 
     <!-- IMAGE UPLOAD SECTION -->
     <div id="imageUpload" class="container">
-        <h2>Detect Cards in Image</h2>
+        <h2>Detect Cards in Image Detailed</h2>
         <input type="file" id="imageInput">
         <button id="imageUploadButton" onclick="uploadImage('')">Upload & Process</button>
         <div id="imageAlertMessage" class="alert"></div>
@@ -167,7 +167,7 @@
 
     <!-- VIDEO UPLOAD SECTION -->
     <div id="videoUpload" class="container">
-        <h2>Detect Cards in Video</h2>
+        <h2>Detect Cards in Video Detailed</h2>
         <input type="file" id="videoInput">
         <button id="videoUploadButton" onclick="uploadVideo('')">Upload & Process</button>
         <div id="videoAlertMessage" class="alert"></div>
@@ -222,7 +222,7 @@
 
         function getApiUrl() {
             // Detect if we are running on localhost (port 8000)
-            const isLocal = true;
+            const isLocal = false;
             if (isLocal) {
                 return 'http://localhost:8000';  // Local server URL
             } else {
