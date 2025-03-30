@@ -50,7 +50,8 @@ def get_predicted_image(image_path: Path) -> Image.Image:
     return prediction_pil
 
 
-def predict(image_path: Path) -> Dict:
+def predict(image_path: Path,
+            query_second_time: bool = True) -> Dict:
     """
     Uses YOLO to predict an image and return image's
     cards infomation.
@@ -59,7 +60,7 @@ def predict(image_path: Path) -> Dict:
     model = YOLO(WEIGHTS_PATH)
     logger.info("Detecting cards in image")
     prediction = model.predict(image_path)[0]
-    return get_cards(prediction)
+    return get_cards(prediction, query_second_time)
 
 
 def get_card_from_all_options(client: genai.Client,
@@ -97,7 +98,8 @@ def get_card_from_all_options(client: genai.Client,
     return chosen_idx
 
 
-def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
+def find_card_details(list_of_cards: List[Image.Image],
+                      query_second_time: bool) -> Dict:
     """
     Given the 4 possible cards' rotations,
     finds the data about the image.
@@ -119,8 +121,10 @@ def find_card_details(list_of_cards: List[Image.Image]) -> Dict:
     card_name = card_details_gemini['mtg_card_name'].replace(
         ",", " ").replace("-", " ")
     scryfall_cards_img_urls = query_scryfall(card_name)
-    scryfall_card_idx = get_card_from_all_options(
-        client, scryfall_cards_img_urls, list_of_cards)
+    scryfall_card_idx = 0
+    if query_second_time:
+        scryfall_card_idx = get_card_from_all_options(
+            client, scryfall_cards_img_urls, list_of_cards)
     scryfall_card = query_db_by_card_name_and_idx(card_name,
                                                   scryfall_card_idx)
     return scryfall_card, card_name
@@ -176,7 +180,7 @@ def get_all_card_images(clean_poly: Polygon,
     return all_cards_rotated, final_card
 
 
-def get_cards(prediction: Results) -> List[Dict]:
+def get_cards(prediction: Results, query_second_time: bool) -> List[Dict]:
     """
     Given a YOLO prediction of a single image,
     first preprocess all the cards, and
@@ -198,9 +202,10 @@ def get_cards(prediction: Results) -> List[Dict]:
                     break
             all_cards_pil = [TF.to_pil_image(card) for card in
                              all_cards_rotated]
-            scryfall_card_data, card_name = find_card_details(all_cards_pil)
+            scryfall_card_data, card_name = find_card_details(all_cards_pil,
+                                                              query_second_time)
             cards_data.append((card_name, scryfall_card_data))
-            time.sleep(5)
+            #time.sleep(5)
             if scryfall_card_data is not None:
                 print(scryfall_card_data["scryfall_uri"], "\n\n")
             else:

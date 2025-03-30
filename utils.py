@@ -1,7 +1,7 @@
 from http.client import HTTPException
 from pathlib import Path
 from fastapi import UploadFile
-from typing import Dict
+from typing import Dict, List
 import pandas as pd
 import requests
 from openpyxl import Workbook
@@ -47,46 +47,52 @@ def get_excel_bytes(wb: Workbook) -> BytesIO:
     return output
 
 
-def create_excel_workbook(df: pd.DataFrame, img_size: int = 200):
+def create_excel_workbook(df: pd.DataFrame, 
+                          columns_data: List[str],
+                          add_imgs: bool,
+                          img_size: int = 200):
 
     # Create an Excel Workbook and a Worksheet
     wb = Workbook()
 
     for sheet_name, curr_relevant_columns in \
-        [("raw", df.columns), ("data", ["name", "lang", 
-                                        "scryfall_uri", "prices_usd", "image_uris"])]:
+        [("raw", df.columns), ("data", columns_data)]:
         curr_df = df[curr_relevant_columns]
         wb.create_sheet(sheet_name)
         ws = wb[sheet_name]
 
         # Set up the header row for the DataFrame's columns
         columns = list(curr_df.columns)
-        for col_num, column_title in enumerate(columns, 2):
+        for col_num, column_title in \
+                enumerate(columns, 2 if add_imgs else 1):
             ws.cell(row=1, column=col_num, value=column_title)
 
+        
         # Loop through the rows of the DataFrame, adding data and images
         for idx, row in curr_df.iterrows():
-            # Add image to the first column (A)
-            image_url = row['image_uris']
-            img = None
-            try:
-                # Download the image
-                img_response = requests.get(image_url)
-                img = Image(BytesIO(img_response.content))
+            if add_imgs:
+                # Add image to the first column (A)
+                image_url = row['image_uris']
+                img = None
+                try:
+                    # Download the image
+                    img_response = requests.get(image_url)
+                    img = Image(BytesIO(img_response.content))
 
-                # Resize image as needed (e.g., 100x100)
-                img.width = img_size  # Adjust image width as needed
-                img.height = img_size  # Adjust image height as needed
+                    # Resize image as needed (e.g., 100x100)
+                    img.width = img_size  # Adjust image width as needed
+                    img.height = img_size  # Adjust image height as needed
 
-                # Insert the image into the corresponding cell in the first column
-                ws.add_image(img, f'A{idx + 2}')
-            except Exception as e:
-                logger.error(f"Error loading image {image_url}: {e}")
+                    # Insert the image into the corresponding cell in the first column
+                    ws.add_image(img, f'A{idx + 2}')
+                except Exception as e:
+                    logger.error(f"Error loading image {image_url}: {e}")
 
             # Add data from the other columns
-            for col_num, column in enumerate(columns, 2):
+            for col_num, column in enumerate(columns, 
+                                             2 if add_imgs else 1):
                 ws.cell(row=idx + 2, column=col_num, value=str(row[column]))
-            if img is not None:
+            if add_imgs and img is not None:
                 ws.row_dimensions[idx + 2].height = img.height
 
         # Adjust column widths to fit data
@@ -129,7 +135,9 @@ def process_card(card: Dict):
     return card
 
 
-def post_process_data(cards_data: Dict):
+def post_process_data(cards_data: Dict,
+                      columns_data: List[str],
+                      add_imgs: bool):
     """
     Converts cards_data to an excel file.
     """
@@ -139,7 +147,8 @@ def post_process_data(cards_data: Dict):
                          if x[1] is not None]
     cards_data_merged = [process_card(card) for card in cards_data_merged]
     df = pd.json_normalize(cards_data_merged)
-    return create_excel_workbook(df)
+    return create_excel_workbook(df, columns_data,
+                                 add_imgs) 
 
 
 if __name__ == "__main__":

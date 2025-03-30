@@ -51,7 +51,10 @@ async def index(image_file: UploadFile):
         file_path = save_temp_file(image_file)
         cards_data = predict(file_path)
         file_path.unlink()
-        excel_bytes = post_process_data(cards_data)
+        columns_data = ["name", "lang", "scryfall_uri",
+                        "prices_usd", "image_uris"]
+        excel_bytes = post_process_data(cards_data, columns_data,
+                                        True)
         return StreamingResponse(
             excel_bytes,
             media_type="application/vnd.openxmlformats-officedocument."
@@ -71,7 +74,55 @@ async def predict_video_api(video_file: UploadFile):
         file_path = save_temp_file(video_file)
         cards_data = predict_video(file_path)
         file_path.unlink()
-        excel_bytes = post_process_data(cards_data)
+        columns_data = ["name", "lang", "scryfall_uri",
+                        "prices_usd", "image_uris"]
+        excel_bytes = post_process_data(cards_data,
+                                        columns_data, True)
+        return StreamingResponse(
+            excel_bytes, media_type="application/vnd.openxmlformats-"
+            "officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": "attachment;"
+                     " filename=cards_data.xlsx"})
+    except Exception as e:
+        logger.error(f"Error predicting video - {e}")
+        logger.error("Traceback:\n" + traceback.format_exc())
+        return []
+
+
+@app.post("/get-cards-in-image-only-name")
+async def index(image_file: UploadFile):
+    logger.info("Predicting a single image only by name")
+    try:
+        file_path = save_temp_file(image_file)
+        cards_data = predict(file_path, 
+                             query_second_time=False)
+        file_path.unlink()
+        columns_data = ["name", "scryfall_uri", "image_uris"]
+        excel_bytes = post_process_data(cards_data, columns_data,
+                                        True)
+        return StreamingResponse(
+            excel_bytes,
+            media_type="application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet",
+            headers={"Content-Disposition":
+                     "attachment; filename=cards_data.xlsx"})
+    except Exception as e:
+        logger.error(f"Error predicting a single image - {e}")
+        logger.error("Traceback:\n" + traceback.format_exc())
+        return []  # Return an empty list if an error occurs
+
+
+@app.post("/predict-video-only-name")
+async def predict_video_api(video_file: UploadFile):
+    logger.info("Predicting a video only by name")
+    try:
+        file_path = save_temp_file(video_file)
+        cards_data = predict_video(file_path, 
+                                   query_second_time=False)
+        file_path.unlink()
+        columns_data = ["name", "scryfall_uri", "image_uris"]
+        excel_bytes = post_process_data(cards_data, columns_data,
+                                        True)
         return StreamingResponse(
             excel_bytes, media_type="application/vnd.openxmlformats-"
             "officedocument.spreadsheetml.sheet",

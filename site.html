@@ -148,16 +148,18 @@
 
     <!-- NAVIGATION BAR -->
     <div class="navbar">
-        <button onclick="showUploadSection('imageUpload')">Detect Cards in Image</button>
-        <button onclick="showUploadSection('videoUpload')">Detect Cards in Video</button>
+        <button onclick="showUploadSection('imageUpload2')">Detect Cards in Image</button>
+        <button onclick="showUploadSection('videoUpload2')">Detect Cards in Video</button>
+        <button onclick="showUploadSection('imageUpload')">Detect Cards in Image Detailed</button>
+        <button onclick="showUploadSection('videoUpload')">Detect Cards in Video Detailed</button>
         <button onclick="showUploadSection('predictImage')">Predict Image</button>
     </div>
 
     <!-- IMAGE UPLOAD SECTION -->
-    <div id="imageUpload" class="container active">
+    <div id="imageUpload" class="container">
         <h2>Detect Cards in Image</h2>
         <input type="file" id="imageInput">
-        <button id="imageUploadButton" onclick="uploadImage()">Upload & Process</button>
+        <button id="imageUploadButton" onclick="uploadImage('')">Upload & Process</button>
         <div id="imageAlertMessage" class="alert"></div>
         <br><br>
         <a id="imageDownloadLink" href="#" target="_blank">Download Excel</a>
@@ -167,10 +169,30 @@
     <div id="videoUpload" class="container">
         <h2>Detect Cards in Video</h2>
         <input type="file" id="videoInput">
-        <button id="videoUploadButton" onclick="uploadVideo()">Upload & Process</button>
+        <button id="videoUploadButton" onclick="uploadVideo('')">Upload & Process</button>
         <div id="videoAlertMessage" class="alert"></div>
         <br><br>
         <a id="videoDownloadLink" href="#" target="_blank">Download Excel</a>
+    </div>
+
+    <!-- IMAGE UPLOAD SECTION -->
+    <div id="imageUpload2" class="container active">
+        <h2>Detect Cards in Image</h2>
+        <input type="file" id="imageInput-only-name">
+        <button id="imageUploadButton-only-name" onclick="uploadImage('-only-name')">Upload & Process</button>
+        <div id="imageAlertMessage-only-name" class="alert"></div>
+        <br><br>
+        <a id="imageDownloadLink-only-name" href="#" target="_blank">Download Excel</a>
+    </div>
+
+    <!-- VIDEO UPLOAD SECTION -->
+    <div id="videoUpload2" class="container">
+        <h2>Detect Cards in Video</h2>
+        <input type="file" id="videoInput-only-name">
+        <button id="videoUploadButton-only-name" onclick="uploadVideo('-only-name')">Upload & Process</button>
+        <div id="videoAlertMessage-only-name" class="alert"></div>
+        <br><br>
+        <a id="videoDownloadLink-only-name" href="#" target="_blank">Download Excel</a>
     </div>
 
     <!-- IMAGE PREDICTION SECTION -->
@@ -208,11 +230,11 @@
             }
         }
 
-        async function uploadFile(fileInputId, apiEndpoint, alertMessageId, downloadLinkId, buttonId, file_arg_name) {
-            const fileInput = document.getElementById(fileInputId);
-            const alertMessage = document.getElementById(alertMessageId);
-            const downloadLink = document.getElementById(downloadLinkId);
-            const uploadButton = document.getElementById(buttonId);
+        async function uploadFile(fileInputId, apiEndpoint, alertMessageId, downloadLinkId, buttonId, file_arg_name, suffix) {
+            const fileInput = document.getElementById(`${fileInputId}${suffix}`);
+            const alertMessage = document.getElementById(`${alertMessageId}${suffix}`);
+            const downloadLink = document.getElementById(`${downloadLinkId}${suffix}`);
+            const uploadButton = document.getElementById(`${buttonId}${suffix}`);
 
             alertMessage.textContent = '';
             downloadLink.style.display = 'none';
@@ -230,7 +252,7 @@
                 uploadButton.disabled = true;
                 uploadButton.innerHTML = 'Processing... <span class="loading"></span>';
 
-                const response = await fetch(`${getApiUrl()}/${apiEndpoint}`, {
+                const response = await fetch(`${getApiUrl()}/${apiEndpoint}${suffix}`, {
                     method: "POST",
                     body: formData
                 });
@@ -256,12 +278,14 @@
             }
         }
 
-        async function uploadImage() {
-            uploadFile('imageInput', 'get-cards-in-image', 'imageAlertMessage', 'imageDownloadLink', 'imageUploadButton', 'image_file');
+        async function uploadImage(suffix) {
+            uploadFile('imageInput', 'get-cards-in-image', 'imageAlertMessage', 'imageDownloadLink', 'imageUploadButton', 'image_file',
+                suffix);
         }
 
-        async function uploadVideo() {
-            uploadFile('videoInput', 'predict-video', 'videoAlertMessage', 'videoDownloadLink', 'videoUploadButton', 'video_file');
+        async function uploadVideo(suffix) {
+            uploadFile('videoInput', 'predict-video', 'videoAlertMessage', 'videoDownloadLink', 'videoUploadButton', 'video_file',
+                suffix);
         }
 
         async function predictImage() {
